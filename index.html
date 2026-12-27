@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://ares.gov.cz; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Kontrola dodavatele</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f5;--card:#fff;--ink:#1c2523;--mute:#5d6a67;--line:#d9dedc;--accent:#0f6b5c;--stop:#a62c21;--warn:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#121716;--card:#1a2120;--ink:#e8eeec;--mute:#9aa8a4;--line:#303a38;--accent:#4fc2ab;--stop:#ff8d82;--warn:#f0b84d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:40rem;margin:0 auto;padding:2rem 1rem 3rem}
+h1{font-size:1.6rem;margin:0 0 .25rem}
+h2{font-size:1.1rem;margin:2rem 0 .5rem}
+p{margin:.5rem 0}
+.mute{color:var(--mute)}
+a{color:var(--accent)}
+form{display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-end;margin-top:1.25rem}
+label{display:block;font-size:.85rem;color:var(--mute)}
+input,button{font:inherit;padding:.55rem .75rem;border-radius:.4rem;border:1px solid var(--line)}
+input{background:var(--card);color:var(--ink);width:12rem}
+button{background:var(--accent);color:var(--bg);border-color:var(--accent);cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+#result:not(:empty){margin-top:1.25rem;background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:1rem}
+.verdict{font-weight:700;margin-top:0}
+.S1{color:var(--warn)}
+.S2{color:var(--stop)}
+dl{margin:.75rem 0 0}
+dt{font-size:.85rem;color:var(--mute);margin-top:.6rem}
+dd{margin:0;overflow-wrap:anywhere}
+ol{padding-left:0;list-style:none}
+li{margin:.4rem 0}
+.flow{margin:.75rem 0 0;padding:0;list-style:none;counter-reset:step}
+.flow li{counter-increment:step;position:relative;background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:.75rem 1rem;margin:0 0 1.5rem}
+.flow li:not(:last-child)::after{content:"\2193";position:absolute;left:50%;bottom:-1.5rem;line-height:1.5rem;color:var(--mute)}
+.flow b::before{content:counter(step) ". "}
+.flow span{display:block;font-size:.85rem;color:var(--mute);margin-top:.2rem;overflow-wrap:anywhere}
+.flow li.outside{border-style:dashed}
+code{font-size:.85em;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>Kontrola dodavatele</h1>
+<p class="mute">Zadejte IČO právnické osoby a zjistěte, co o ní říká veřejný registr ARES.</p>
+
+<form id="form" novalidate>
+  <div>
+    <label for="ico">IČO (8 číslic)</label>
+    <input id="ico" name="ico" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="např. 45274649">
+  </div>
+  <button id="go" type="submit">Zkontrolovat</button>
+</form>
+
+<section id="result" aria-live="polite"></section>
+
+<h2>Jak to funguje</h2>
+<ol class="flow">
+  <li><b>Vstup</b>: IČO dodavatele, volitelně číslo účtu k úhradě.
+    <span>V repozitáři: <code>index.html</code> (IČO), <code>supplier.py</code> (IČO i účet).</span></li>
+  <li><b>Registry</b>: ARES a registr plátců DPH finanční správy.
+    <span>ARES: tato stránka se ptá přímo (i na registraci k DPH a insolvenční záznam), <code>supplier.py</code> čte odpověď ARES ze souboru. Nespolehlivý plátce a účty: <code>supplier.py</code> a <code>n8n/daily_check.json</code>.</span></li>
+  <li><b>Pravidla S1-S4</b>: vyhodnocuje je kód, stejný vstup dá stejný výsledek.
+    <span><code>supplier.py</code> počítá S1-S4, stránka S1 a S2, workflow pro n8n S1, S2 a S4.</span></li>
+  <li><b>Rozhodnutí podle pravidel</b>: karta dodavatele s výsledkem a se seznamem toho, co zkontrolováno nebylo.
+    <span><code>supplier.py</code> ukládá kartu jako text a JSON a historii do SQLite.</span></li>
+  <li class="outside"><b>Schválení</b>: o dodavateli rozhoduje člověk.
+    <span>Schvalovací krok v repozitáři není. Nástroj nikdy sám nic neschvaluje.</span></li>
+</ol>
+<p class="mute">Testy v <code>tests/test_supplier.py</code> běží bez sítě. Soubor pro n8n je export denní kontroly 20 organizací, stačí v něm zvolit vlastní tabulku.</p>
+
+<h2>Pravidla</h2>
+<ol>
+  <li><b>S1 - nelze zkontrolovat:</b> finanční správa neodpověděla, nebo číslo nezná a v ARES není záznam. Předat nákupčímu.</li>
+  <li><b>S2 - stop:</b> zveřejněný nespolehlivý plátce DPH nebo nespolehlivá osoba, firma v likvidaci nebo zaniklá. Předat vedoucímu nákupu.</li>
+  <li><b>S3 - upozornění:</b> číslo není registrovaný subjekt DPH (ARES firmu zná), nebo účet k úhradě není mezi zveřejněnými účty. Předat nákupčímu.</li>
+  <li><b>S4 - žádné varovné znaky.</b> Nikdy neznamená "spolehlivá firma" ani "lze podepsat".</li>
+</ol>
+<p class="mute">Tato stránka vyhodnotí jen S1 a S2. Služba finanční správy nepovoluje dotaz z prohlížeče, takže spolehlivost plátce DPH a zveřejněné účty tu zkontrolovat nelze; S3 a S4 počítá nástroj v Pythonu (supplier.py).</p>
+<p class="mute">Pravidla jsou ilustrativní, nejde o firemní směrnici. Výsledek není schválení, o nákupu rozhoduje člověk. Stránka nic neukládá a zadané IČO posílá jen do ARES.</p>
+</main>
+
+<script>
+'use strict';
+const ARES = 'https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/';
+const VAT_LOOKUP = 'https://adisspr.mfcr.cz/dpr/DphReg';
+const ISIR = 'https://isir.justice.cz/isir/common/index.do';
+// Names of legal forms, from the ARES code list PravniForma (27. 12. 2026).
+const LEGAL_FORMS = {"000":"Zatím neurčeno","111":"Veřejná obchodní společnost","112":"Společnost s ručením omezeným","113":"Společnost komanditní","114":"Společnost komanditní na akcie","115":"Společný podnik","116":"Zájmové sdružení","117":"Nadace","118":"Nadační fond","121":"Akciová společnost","131":"Svépomocné zemědělské družstvo","141":"Obecně prospěšná společnost","145":"Společenství vlastníků jednotek","151":"Komoditní burza","161":"Ústav","201":"Zemědělské družstvo","205":"Družstvo","211":"Družstevní podnik zemědělský","231":"Výrobní družstvo","232":"Spotřební družstvo","233":"Bytové družstvo","234":"Jiné družstvo","241":"Družstevní podnik (s jedním zakladatelem)","242":"Společný podnik (s více zakladateli)","251":"Zájmová organizace družstev","261":"Společná zájmová organizace družstev","301":"Státní podnik","311":"Státní banka československá","312":"Banka-státní peněžní ústav","313":"Česká národní banka","314":"Česká konsolidační agentura","321":"Rozpočtová organizace","325":"Organizační složka státu","326":"Stálý rozhodčí soud","331":"Příspěvková organizace","341":"Státní hospodářská organizace řízená okresním úřadem","343":"Obecní podnik","351":"Československé státní dráhy - státní organizace","352":"České dráhy","353":"Rada pro veřejný dohled nad auditem","361":"Veřejně prospěšná instituce","381":"Fond (ze zákona)","391":"Zdravotní pojišťovna","401":"Sdružení mezinárodního obchodu","411":"Podnik se zahraniční majetkovou účastí","421":"Odštěpný závod zahraniční právnické osoby","422":"Organizační složka zahraničního nadačního fondu","423":"Organizační složka zahraniční nadace","426":"Zastoupení zahraniční banky","431":"Banka - akciová společnost","432":"Spořitelna","435":"Pojišťovna - státní podnik","436":"Pojišťovna - akciová společnost","437":"Pojišťovna - družstvo","438":"Pojišťovna - družstevní podnik","441":"Podnik zahraničního obchodu","442":"Účelová zahraničně obchodní organizace","501":"Odštěpný závod nebo jiná organizační složka podniku zapisující se do obchodního rejstříku","511":"Pobočka státního peněžního ústavu","513":"Pobočka spořitelny","514":"Oblastní závod pojišťovny","521":"Samostatná drobná provozovna obecního úřadu","531":"Oblastní organizační jednotka ČD","532":"Účelová organizační jednotka ČD","533":"Specializovaná organizační jednotka ČD","534":"Jednotka státní drážní -technická inspekce","535":"Jednotka sboru ozbrojené ochrany železnic","536":"Jednotka drážního správního úřadu","541":"Podílový, penzijní fond","601":"Vysoká škola (veřejná, státní)","602":"Fakulta vysoké školy","603":"Jiné pracoviště vysoké školy / fakulty","611":"Střední škola","621":"Základní škola","625":"Školské zařízení","631":"Předškolní zařízení","641":"Školská právnická osoba","651":"Zdravotnické zařízení","661":"Veřejná výzkumná instituce","671":"Veřejné neziskové ústavní zdravotnické zařízení","701":"Sdružení (svaz, spolek, společnost, klub aj.)","702":"Pojišťovací spolek","703":"Odborová organizace a organizace zaměstnavatelů","704":"Zvláštní organizace pro zastoupení českých zájmů v mezinárodních nevládních organizacích","705":"Podnik nebo hospodářské zařízení sdružení","706":"Spolek","707":"Odborová organizace","708":"Organizace zaměstnavatelů","711":"Politická strana, politické hnutí","715":"Podnik nebo hospodářské zařízení politické strany","721":"Církevní organizace a náboženské společnosti","722":"Evidované církevní právnické osoby","723":"Svazy církví a náboženských společností","731":"Organizační jednotka sdružení","732":"Organizační jednotka politické strany, politického hnutí","733":"Organizační jednotka odborové organizace a organizace zaměstnavatelů","734":"Organizační jednotka zvláštní organizace pro zastoupení českých zájmů v mezinárodních nevládních organizacích","736":"Pobočný spolek","741":"Stavovská organizace - profesní komora","745":"Komora (s výjimkou profesních komor)","751":"Zájmové sdružení právnických osob","761":"Honební společenstvo","771":"Dobrovolný svazek obcí","801":"Obec (obecní úřad)","802":"Okresní úřad","804":"Kraj a hl.m.Praha","805":"Regionální rada regionu soudržnosti","901":"Zastupitelský orgán jiných států","906":"Zahraniční spolek","907":"Mezinárodní odborová organizace","908":"Mezinárodní organizace zaměstnavatelů","911":"Zahraniční kulturní, informační středisko, rozhlasová, tisková a televizní agentura","921":"Mezinárodní nevládní organizace","922":"Organizační jednotka mezinárodní nevládní organizace","931":"Evropské hospodářské zájmové sdružení","932":"Evropská společnost","933":"Evropská družstevní společnost","936":"Zahraniční pobočný spolek","937":"Pobočná mezinárodní odborová organizace","938":"Pobočná mezinárodní organizace zaměstnavatelů","941":"Evropské seskupení pro územní spolupráci","950":"Subjekt právním řádem výslovně neupravený","951":"Mezinárodní vojenská organizace vzniklá na základě mezinárodní smlouvy","952":"Konsorcium evropské výzkumné infrastruktury","960":"Právnická osoba zřízená zvláštním zákonem zapisovaná do veřejného rejstříku","152":"Garanční fond obchodníků s cennými papíry","302":"Národní podnik","332":"Státní příspěvková organizace","333":"Státní příspěvková organizace ostatní","334":"Veřejná kulturní instituce","362":"Česká tisková kancelář","382":"Státní fond ze zákona nezapisující se do obchodního rejstříku","392":"Všeobecná zdravotní pojišťovna","420":"Zahraniční osoba","525":"Vnitřní organizační jednotka organizační složky státu","811":"Městská část, městský obvod","961":"Svěřenský fond","962":"Zahraniční svěřenský fond","963":"Národní akreditační úřad pro terciární vzdělávání","964":"Historická právnická osoba - církevní fond","999":"Ostatní"};
+// Legal form codes of natural persons: their names are not shown.
+const NATURAL_PERSON = /^(10\d|424|425)$/;
+const form = document.getElementById('form');
+const input = document.getElementById('ico');
+const button = document.getElementById('go');
+const result = document.getElementById('result');
+
+function checkDigitOk(ico) {
+  let total = 0;
+  for (let i = 0; i < 7; i++) total += Number(ico[i]) * (8 - i);
+  return (11 - total % 11) % 10 === Number(ico[7]);
+}
+
+function plain(text) {
+  return (text || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+// Everything that comes from the register is written with textContent, never as HTML.
+function show(rule, verdict, rows, note) {
+  result.replaceChildren();
+  if (verdict) result.append(el('p', verdict, 'verdict ' + rule));
+  if (note) result.append(el('p', note));
+  if (!rows) return;
+  const list = el('dl');
+  for (const [term, value, href, label] of rows) {
+    const dd = el('dd', value);
+    if (href) {
+      const link = el('a', label);
+      link.href = href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      dd.append(' - ', link);
+    }
+    list.append(el('dt', term), dd);
+  }
+  result.append(list);
+}
+
+const S1 = 'S1 - kontrolu nelze dokončit. Předat nákupčímu.';
+const S2 = 'S2 - stop. Předat vedoucímu nákupu.';
+
+function czechDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+  return m ? Number(m[3]) + '. ' + Number(m[2]) + '. ' + m[1] : 'neuvedeno';
+}
+
+// State of the company in one ARES source (ARES code list StavZdroje).
+function registration(state, active, none) {
+  if (state === 'AKTIVNI') return active;
+  if (state === 'NEEXISTUJICI') return none;
+  if (state === 'ZANIKLY') return 'ARES eviduje už jen zaniklý záznam';
+  if (state === 'HISTORICKY') return 'ARES eviduje už jen historický záznam';
+  return 'ARES tento údaj neuvádí';
+}
+
+function render(ico, record) {
+  const code = String(record.pravniForma || '');
+  if (!code || NATURAL_PERSON.test(code)) {
+    show('', '', null, 'Stránka zobrazuje jen právnické osoby. U tohoto IČO se údaje nezobrazují.');
+    return;
+  }
+  const name = record.obchodniJmeno || 'neuveden';
+  const liquidation = plain(name).includes('v likvidaci');
+  const ceased = record.datumZaniku;
+  const sources = record.seznamRegistraci || {};
+  const insolvency = sources.stavZdrojeIr;
+  const state = ceased ? 'zanikla dne ' + czechDate(ceased)
+    : liquidation ? 'v likvidaci (podle názvu firmy)'
+    : 'ARES neuvádí datum zániku a název neobsahuje likvidaci';
+  const rows = [
+    ['Název', name],
+    ['Právní forma', (LEGAL_FORMS[code] || 'neznámá') + ' (kód ' + code + ')'],
+    ['IČO', ico + (checkDigitOk(ico) ? '' : ' (kontrolní číslice nesouhlasí)')],
+    ['Datum vzniku', czechDate(record.datumVzniku)],
+    ['Sídlo', (record.sidlo || {}).textovaAdresa || 'neuvedeno'],
+    ['Právní stav podle ARES', state],
+    ['Registrace plátce DPH podle ARES',
+      registration(sources.stavZdrojeDph, 'aktivní', 'ARES registraci k DPH neeviduje')
+      + (record.dic ? ', DIČ ' + record.dic : '')],
+    ['Insolvenční rejstřík podle ARES',
+      registration(insolvency, 'ARES eviduje záznam o této firmě', 'ARES žádný záznam neeviduje'),
+      ISIR, 'ověřit v ISIR'],
+    ['Nespolehlivý plátce DPH a zveřejněné účty',
+      'tato stránka nezjišťuje, ověřuje se v registru DPH finanční správy', VAT_LOOKUP, 'otevřít registr DPH'],
+    ['Záznam v ARES aktualizován', czechDate(record.datumAktualizace)]
+  ];
+  if (ceased || liquidation) {
+    show('S2', S2, rows, '');
+  } else if (insolvency === 'AKTIVNI') {
+    show('S2', 'Pozor: ARES eviduje záznam v insolvenčním rejstříku. ' + S1, rows,
+      'Ověřte záznam v ISIR a spolehlivost plátce v registru DPH.');
+  } else {
+    show('S1', 'Zbývá jeden krok: ověřit nespolehlivého plátce v registru DPH.', rows,
+      'Dokud tato kontrola chybí, platí podle pravidel S1: předat nákupčímu.');
+  }
+}
+
+let latest = 0;
+form.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const ico = input.value.replace(/\s/g, '');
+  const run = ++latest;
+  if (!/^\d{8}$/.test(ico)) {
+    button.disabled = false;
+    show('', '', null, 'IČO má 8 číslic. Kratší číslo doplňte nulami zleva.');
+    return;
+  }
+  button.disabled = true;
+  show('', '', null, 'Dotazuji se v ARES...');
+  try {
+    const response = await fetch(ARES + ico, {signal: AbortSignal.timeout(15000), credentials: 'omit'});
+    const record = response.ok ? await response.json() : null;
+    if (run !== latest) return;
+    if (record) render(ico, record);
+    else if (response.status === 404) show('S1', S1, null, 'ARES toto IČO nezná.' + (checkDigitOk(ico) ? '' : ' Kontrolní číslice nesouhlasí.'));
+    else show('S1', S1, null, 'ARES neodpověděl správně (kód ' + response.status + '). Nezkontrolovaný zdroj neznamená, že riziko není.');
+  } catch (error) {
+    if (run === latest) show('S1', S1, null, 'ARES neodpověděl. Nezkontrolovaný zdroj neznamená, že riziko není.');
+  } finally {
+    if (run === latest) button.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

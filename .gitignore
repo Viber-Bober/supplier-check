@@ -1,0 +1,6 @@
+data/
+cards/
+__pycache__/
+.env
+ares*.json
+.DS_Store
