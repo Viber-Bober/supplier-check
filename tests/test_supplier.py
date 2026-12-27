@@ -87,6 +87,17 @@ class Rules(Base):
         ended = dict(ares, seznamRegistraci=dict(stavZdrojeSkDph='ZANIKLY'))
         self.assertEqual(self.run_check('00000001', answer(own, clean), ares=ended)[0], 'S3')
 
+    def test_insolvency_record_and_ares_failure_are_s1(self):
+        clean = answer(('00000001', 'NE', 'PLATCE_DPH', 'Test a.s.'))
+        ares = dict(dic='CZ00000001', obchodniJmeno='Test a.s.', seznamRegistraci=dict(stavZdrojeIr='AKTIVNI'))
+        rule, findings, _ = self.run_check('00000001', clean, ares=ares)
+        self.assertEqual(rule, 'S1')
+        self.assertIn('ISIR', ' '.join(findings))
+        listed = answer(('00000001', 'ANO', 'PLATCE_DPH', 'Test a.s.'))
+        self.assertEqual(self.run_check('00000001', listed, ares=ares)[0], 'S2')
+        self.assertEqual(self.run_check('00000001', clean, ares_error='HTTP 500')[0], 'S1')
+        self.assertEqual(self.run_check('00000001', listed, ares_error='HTTP 500')[0], 'S2')
+
     def test_source_down_is_s1(self):
         rule, findings, _ = self.run_check('00000001', offline)
         self.assertEqual(rule, 'S1')

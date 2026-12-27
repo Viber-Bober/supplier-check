@@ -20,13 +20,15 @@ function vatStatus(dic, data, now) {
 }
 
 // group: VAT group number from ARES. member: ARES reports that membership as active.
-function decide(dic, data, now, stopped, insolvency, group, member) {
+// registered: false when ARES reports no active VAT registration of the company itself.
+function decide(dic, data, now, stopped, insolvency, group, member, registered) {
   const own = vatStatus(dic, data, now);
   const grp = group ? vatStatus(group, data, now) : null;
   let vat = own;
   if (own === 'listed' || grp === 'listed') vat = 'listed';
   else if (grp === 'unknown') vat = 'unknown';
   else if (grp === 'ok' && member && own !== 'unknown') vat = 'ok';
+  else if (own === 'ok' && registered === false) vat = 'unregistered';
   let rule = 'S4';
   if (stopped || vat === 'listed') rule = 'S2';
   else if (insolvency || vat === 'unknown') rule = 'S1';

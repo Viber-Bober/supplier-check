@@ -1,5 +1,5 @@
 """Czech supplier check: VAT payer reliability and published bank accounts (tax administration SOAP
-service), optional ARES answer passed in as a file, rules S1-S4, SQLite history, one card per firm.
+service), ARES record (asked live, or passed in as a file), rules S1-S4, SQLite history, one card per firm.
 
   python3 supplier.py check 45274649
   python3 supplier.py check 45274649 --account 123456-1234567890/0100 --ares ares.json
@@ -25,16 +25,19 @@ ROOT = Path(__file__).resolve().parent
 URL = 'https://adisrws.mfcr.cz/dpr/axis2/services/rozhraniCRPDPH.rozhraniCRPDPHSOAP'
 NS = 'http://adis.mfcr.cz/rozhraniCRPDPH/'
 ACTION = NS + 'getStatusNespolehlivySubjektRozsirenyV2'
-RULES_VERSION = 'cz-2'
-RULES = """CZECH SUPPLIER RULES (not the policy of any particular company), version cz-2
-S1 cannot be checked: the tax service did not answer, or it does not know the number and there is no ARES record.
+RULES_VERSION = 'cz-3'
+RULES = """CZECH SUPPLIER RULES (not the policy of any particular company), version cz-3
+S1 cannot be completed: ARES or the tax service did not answer or does not know the number, or ARES shows an
+   insolvency-register record.
 S2 stop, head of purchasing: the own tax number or the VAT group number is published as unreliable VAT payer
    or unreliable person, or the firm is in liquidation or has ceased to exist (name or ARES record).
 S3 flag, buyer: the number is not a registered VAT subject and the firm is not in an active VAT group (ARES knows
    the firm), or the account to be paid is not among the published accounts (own or group).
 Membership in an active VAT group is noted on the card. It is not a warning.
 S4 no flags found. Never "reliable" or "safe to sign".
+When several apply: S2, then S1, then S3, then S4.
 """
+ARES_URL = 'https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/'
 NOT_CHECKED = ['insolvency register (ISIR)', 'EU and Czech sanctions lists', 'owners', 'court registers', 'news']
 _last = [0.0]
 
@@ -74,6 +77,17 @@ def post(payload, url=URL):
         except (OSError, HTTPException):
             if attempt == 2:
                 raise
+
+
+def fetch_ares(ico):
+    """(record, None) or (None, reason). A failed ARES is reported, never ignored."""
+    try:
+        with urlopen(Request(ARES_URL + ico, headers={'User-Agent': 'supplier-check/0.1'}), timeout=15) as response:
+            return json.load(response), None
+    except HTTPError as failure:
+        return None, f'HTTP {failure.code}'
+    except Exception as failure:
+        return None, type(failure).__name__
 
 
 def tag(e):
@@ -145,7 +159,7 @@ def not_found(subject):
     return subject['type'] == 'NENALEZEN' or subject['unreliable'] == 'NENALEZEN'
 
 
-def judge(subject, error, ares=None, account=None, group=None):
+def judge(subject, error, ares=None, account=None, group=None, ares_error=None):
     """(rule, findings). `ares` is the ARES record of the firm as a dict, or None when not supplied.
     `group` is (number, register answer) for the VAT group named in the ARES record, or None."""
     findings = []
@@ -165,6 +179,12 @@ def judge(subject, error, ares=None, account=None, group=None):
         return 'S2', findings
     if liquidation or ceased:
         return 'S2', findings
+    if ares_error:
+        findings.append(f'ARES: not checked ({ares_error}). A failed source is not "no risk".')
+        return 'S1', findings
+    insolvent = ((ares or {}).get('seznamRegistraci') or {}).get('stavZdrojeIr') == 'AKTIVNI'
+    if insolvent:
+        findings.append('ARES shows an insolvency-register record. Check it in ISIR.')
     if subject is None or group and group[1] is None:
         findings.append('VAT register: not checked (' + (error or 'no answer') + '). A failed source is not "no risk".')
         return 'S1', findings
@@ -179,7 +199,7 @@ def judge(subject, error, ares=None, account=None, group=None):
         findings.append(f'VAT register: {own}, {len(accounts)} published account(s) including the group.')
     elif not_found(subject):
         findings.append('VAT register: number not found. A member of a VAT group has a different tax number.')
-        return ('S3' if ares else 'S1'), findings
+        return ('S3' if ares and not insolvent else 'S1'), findings
     else:
         findings.append(f"VAT register: {subject['type']}, not listed as unreliable, {len(accounts)} published account(s).")
     if account:
@@ -187,8 +207,8 @@ def judge(subject, error, ares=None, account=None, group=None):
             findings.append('The account to be paid is among the published accounts.')
         else:
             findings.append('The account to be paid is NOT among the published accounts.')
-            return 'S3', findings
-    return 'S4', findings
+            return ('S1' if insolvent else 'S3'), findings
+    return ('S1' if insolvent else 'S4'), findings
 
 
 def connect(path=None):
@@ -231,7 +251,7 @@ def card(ico, name, checked, rule, findings, ares_given):
                       'Not the policy of any company and not an approval. A person decides.']) + '\n'
 
 
-def check(ico, account=None, ares=None, db=None, send=post, out=None):
+def check(ico, account=None, ares=None, db=None, send=post, out=None, ares_error=None):
     if not re.fullmatch(r'\d{8}', ico):
         raise ValueError('ICO must be 8 digits')
     if account:
@@ -252,7 +272,7 @@ def check(ico, account=None, ares=None, db=None, send=post, out=None):
     except Exception as failure:  # any failure of the source means "not checked"
         error = type(failure).__name__
     group = (group_dic, group_subject) if group_dic else None
-    rule, findings = judge(subject, error, ares, account, group)
+    rule, findings = judge(subject, error, ares, account, group, ares_error)
     if not valid_ico(ico):
         findings.append('Note: the check digit of this company number does not match.')
     answers = [('vat_register', subject is not None, json.dumps(subject) if subject else json.dumps(dict(error=error)))]
@@ -282,20 +302,25 @@ def main(argv=None):
     ap.add_argument('command', choices=['check', 'test-icos', 'rules'])
     ap.add_argument('ico', nargs='?')
     ap.add_argument('--account', help='account to be paid: prefix-number/bank or CZ IBAN')
-    ap.add_argument('--ares', type=Path, help='file with the ARES record (JSON)')
+    ap.add_argument('--ares', type=Path, help='file with the ARES record (JSON); without it ARES is asked live')
     a = ap.parse_args(argv)
     if a.command == 'rules':
         print(RULES)
         return
     if a.command == 'test-icos':
         for ico in ('45274649', '25083325', '99999999'):
-            rule, findings, _ = check(ico)
+            record, failed = fetch_ares(ico)
+            rule, findings, _ = check(ico, ares=record, ares_error=failed)
             print(ico, rule, LABEL[rule], '|', ' '.join(findings))
         return
     if not a.ico:
         ap.error('give an ICO')
-    ares = json.loads(a.ares.read_text()) if a.ares else None
-    print(check(a.ico, a.account, ares)[2])
+    record, failed = None, None
+    if a.ares:
+        record = json.loads(a.ares.read_text())
+    elif re.fullmatch(r'\d{8}', a.ico):
+        record, failed = fetch_ares(a.ico)
+    print(check(a.ico, a.account, record, ares_error=failed)[2])
 
 
 if __name__ == '__main__':

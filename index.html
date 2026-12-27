@@ -34,19 +34,14 @@ ol{padding-left:0;list-style:none}
 li{margin:.4rem 0}
 table{border-collapse:collapse;width:100%;font-size:.85rem}
 th,td{border:1px solid var(--line);padding:.4rem .5rem;text-align:left;vertical-align:top}
-.flow{margin:.75rem 0 0;padding:0;list-style:none;counter-reset:step}
-.flow li{counter-increment:step;position:relative;background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:.75rem 1rem;margin:0 0 1.5rem}
-.flow li:not(:last-child)::after{content:"\2193";position:absolute;left:50%;bottom:-1.5rem;line-height:1.5rem;color:var(--mute)}
-.flow b::before{content:counter(step) ". "}
-.flow span{display:block;font-size:.85rem;color:var(--mute);margin-top:.2rem;overflow-wrap:anywhere}
-.flow li.outside{border-style:dashed}
 code{font-size:.85em;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <main>
 <h1>Kontrola dodavatele</h1>
-<p class="mute">Zadejte IČO právnické osoby a zjistěte, co o ní říká ARES a registr DPH.</p>
+<p class="mute">Kontrola dodavatele před objednávkou nebo platbou, pro nákupčího (člověka, který dodavatele vybírá a objednává). Zadejte IČO firmy a stiskněte Zkontrolovat.</p>
+<p class="mute">IČO je 8místné číslo firmy: najdete ho na faktuře nebo smlouvě dodavatele. Kratší číslo doplňte nulami zleva.</p>
 
 <form id="form" novalidate>
   <div>
@@ -58,21 +53,6 @@ code{font-size:.85em;overflow-wrap:anywhere}
 
 <section id="result" aria-live="polite"></section>
 
-<h2>Jak to funguje</h2>
-<ol class="flow">
-  <li><b>Vstup</b>: IČO dodavatele; v programu supplier.py volitelně i číslo účtu k úhradě (tato stránka účet nekontroluje).
-    <span>V repozitáři: <code>index.html</code> (IČO), <code>supplier.py</code> (IČO i účet).</span></li>
-  <li><b>Registry</b>: ARES a registr plátců DPH finanční správy.
-    <span>ARES: tato stránka se ptá přímo (i na registraci k DPH a insolvenční záznam), <code>supplier.py</code> čte odpověď ARES ze souboru. Stránka porovná vlastní i skupinové DIČ s denním seznamem nespolehlivých plátců. Účty kontroluje <code>supplier.py</code>.</span></li>
-  <li><b>Pravidla S1-S4</b>: vyhodnocuje je kód, stejný vstup dá stejný výsledek.
-    <span><code>supplier.py</code> počítá S1-S4, stránka S1-S4, workflow pro n8n S1, S2 a S4.</span></li>
-  <li><b>Rozhodnutí podle pravidel</b>: karta dodavatele s výsledkem a se seznamem toho, co zkontrolováno nebylo.
-    <span><code>supplier.py</code> ukládá kartu jako text a JSON a historii do SQLite.</span></li>
-  <li class="outside"><b>Schválení</b>: o dodavateli rozhoduje člověk.
-    <span>Schvalovací krok v repozitáři není. Nástroj nikdy sám nic neschvaluje.</span></li>
-</ol>
-<p class="mute">Testy v <code>tests/test_supplier.py</code> běží bez sítě. Soubor pro n8n je export denní kontroly 20 organizací, stačí v něm zvolit vlastní tabulku.</p>
-
 <h2>Pravidla: jak vznikne výsledek</h2>
 <dl>
   <dt>IČO</dt><dd>Identifikační číslo osoby: 8číselné číslo firmy.</dd>
@@ -83,24 +63,45 @@ code{font-size:.85em;overflow-wrap:anywhere}
   <dt>Nespolehlivý plátce</dt><dd>Plátce DPH, kterého finanční správa (daňový úřad) zveřejnila v seznamu nespolehlivých.</dd>
   <dt>ISIR</dt><dd>Insolvenční rejstřík: veřejný rejstřík úpadků.</dd>
   <dt>S1, S2, S3, S4</dt><dd>Názvy čtyř možných výsledků. Nejsou to známky.</dd>
+  <dt>Nákupčí, vedoucí nákupu</dt><dd>Člověk, který objednává, a jeho nadřízený.</dd>
 </dl>
 <p><b>Postup:</b></p>
 <p>1. Zadáte IČO.<br>
-2. Stránka se zeptá ARES: název, datum zániku, DIČ firmy, DIČ skupiny DPH (je-li ve skupině) a zda ARES eviduje insolvenční záznam.<br>
-3. Obě DIČ porovná se seznamem nespolehlivých plátců od finanční správy (kopie seznamu se obnovuje jednou denně).<br>
+2. Stránka se v tu chvíli zeptá ARES: název, datum zániku (den, kdy firma přestala existovat), DIČ firmy, DIČ skupiny DPH (je-li ve skupině), registraci k DPH a zda ARES eviduje insolvenční záznam (zápis o úpadkovém řízení).<br>
+3. DIČ firmy a DIČ skupiny (má-li ji) porovná se seznamem nespolehlivých plátců od finanční správy (kopie seznamu se obnovuje jednou denně).<br>
 4. Ukáže výsledek podle tabulky. Platí-li víc řádků najednou, vyhraje ten, který je v tabulce výš.</p>
 <table>
   <tr><th>Pokud</th><th>Výsledek</th><th>Co udělat</th></tr>
-  <tr><td>Firma zanikla, nebo má v názvu "v likvidaci", nebo je její vlastní či skupinové DIČ v seznamu nespolehlivých plátců (platí i starší kopie seznamu).</td><td class="S2"><b>S2</b> stop</td><td>Zastavit a předat vedoucímu nákupu.</td></tr>
+  <tr><td>Firma zanikla, nebo má v názvu "v likvidaci" (firma se ruší), nebo je její vlastní či skupinové DIČ v seznamu nespolehlivých plátců (platí i starší kopie seznamu).</td><td class="S2"><b>S2</b> stop</td><td>Zastavit a předat vedoucímu nákupu.</td></tr>
   <tr><td>ARES IČO nezná nebo neodpověděl; nebo ARES eviduje insolvenční záznam; nebo seznam chybí, je starší než 72 hodin či je neúplný, takže DIČ nelze ověřit.</td><td class="S1"><b>S1</b> nelze dokončit</td><td>Předat nákupčímu. Insolvenční záznam ověřit v ISIR.</td></tr>
-  <tr><td>ARES neuvádí DIČ firmy (nebo DIČ není v registru DPH) a firma není v aktivní skupině DPH.</td><td><b>S3</b> upozornění</td><td>Předat nákupčímu.</td></tr>
-  <tr><td>Nic z výše uvedeného.</td><td><b>S4</b> žádné varovné znaky</td><td>Není to schválení: o dodavateli rozhodne člověk.</td></tr>
+  <tr><td>Firma není plátcem DPH (ARES neuvádí DIČ nebo registraci k DPH) a není ani v aktivní skupině DPH.</td><td><b>S3</b> upozornění</td><td>Předat nákupčímu.</td></tr>
+  <tr><td>Nic z výše uvedeného.</td><td><b>S4</b> žádné varovné znaky</td><td>Není to schválení: o dodavateli rozhodne člověk. Před platbou ověřte účet v registru DPH.</td></tr>
 </table>
 <p>Členství v aktivní skupině DPH samo o sobě není varování; výsledek jen dostane poznámku.</p>
 <p><b>Příklady:</b> ČEZ (45274649) - S4. Letiště Praha (28244532) - S4 s poznámkou o skupině DPH. Sberbank CZ (25083325) - S2, protože je v likvidaci; zároveň má insolvenční záznam, ale S2 je v tabulce výš než S1.</p>
 <p class="mute">Příklady odpovídají stavu registrů 27. 12. 2026.</p>
-<p><b>Tato stránka nekontroluje:</b> bankovní účet k úhradě (ověřte ho před platbou v registru DPH), obsah insolvenčního rejstříku (vidí jen značku v ARES), sankční seznamy, vlastníky, soudy ani zprávy. U fyzických osob údaje nezobrazuje.</p>
+<p><b>Jak před platbou ověřit účet:</b> otevřete <a href="https://adisspr.mfcr.cz/dpr/DphReg" target="_blank" rel="noopener noreferrer">registr DPH</a> (veřejný web finanční správy), do pole za CZ napište číslice DIČ (u člena skupiny DIČ skupiny) a stiskněte Hledej. Účet z faktury musí být v části "Bankovní účty určené ke zveřejnění". Když tam není, neplaťte na něj a předejte nákupčímu.</p>
+<p><b>Tato stránka nekontroluje:</b> bankovní účet k úhradě, obsah insolvenčního rejstříku (vidí jen značku v ARES), sankční seznamy, vlastníky, soudy ani zprávy. U fyzických osob údaje nezobrazuje.</p>
 <p class="mute">Nejde o směrnici žádné konkrétní firmy. Výsledek není schválení, o nákupu rozhoduje člověk. Stránka nic neukládá a zadané IČO posílá jen do ARES.</p>
+
+<h2>Když něco nejde</h2>
+<table>
+  <tr><th>Co vidíte</th><th>Co udělat</th></tr>
+  <tr><td>"IČO má 8 číslic"</td><td>Zadejte 8 číslic, kratší číslo doplňte nulami zleva.</td></tr>
+  <tr><td>"ARES neodpověděl"</td><td>Zkuste to za pár minut. Do té doby firma není zkontrolovaná.</td></tr>
+  <tr><td>"seznam se nepodařilo stáhnout" (s kódy HTTP, to je číslo chyby serveru)</td><td>Zkuste to za pár minut. Pokud to trvá, ověřte DIČ v <a href="https://adisspr.mfcr.cz/dpr/DphReg" target="_blank" rel="noopener noreferrer">registru DPH</a>.</td></tr>
+  <tr><td>"seznam je zastaralý"</td><td>Ověřte DIČ v registru DPH. Seznam obnovuje správce stránky (autor projektu); dejte mu vědět přes repozitář na GitHubu.</td></tr>
+</table>
+
+<h2>Z čeho se projekt skládá</h2>
+<p>Jsou to tři samostatné nástroje se stejnými pravidly S1-S4. Výsledky si nepředávají. Spravuje je autor projektu.</p>
+<ul>
+  <li><b>Tato stránka</b> (<code>index.html</code>, <code>vat.js</code>): kontrola jednoho IČO v prohlížeči.</li>
+  <li><b>Program supplier.py</b> pro příkazový řádek: umí navíc ověřit, zda je účet k úhradě zveřejněný, a uloží výsledek do souboru.</li>
+  <li><b>Denní kontrola v n8n</b> (n8n je nástroj pro automatizace z propojených bloků): každý den zkontroluje 20 veřejných organizací a zapíše je do tabulky.</li>
+</ul>
+<p>Seznam nespolehlivých plátců pro tuto stránku stahuje jednou denně od finanční správy automat na GitHubu. Prohlížeč se finanční správy sám zeptat neumí, proto stránka nevidí zveřejněné účty.</p>
+<p>Tato stránka se nijak neinstaluje. Program a denní kontrolu spouští technicky zdatnější uživatel; návod je v <a href="https://github.com/Viber-Bober/supplier-check" target="_blank" rel="noopener noreferrer">repozitáři</a> (úložišti kódu). Kontrola čísla účtu je navíc jen v programu.</p>
 </main>
 
 <script src="vat.js?v=2"></script>
@@ -191,7 +192,8 @@ function render(ico, record, list) {
   const warning = insolvency === 'AKTIVNI';
   const group = record.dicSkDph;
   const member = Boolean(group) && sources.stavZdrojeSkDph === 'AKTIVNI';
-  const {rule, vat} = decide(record.dic, data, Date.now(), ceased || liquidation, warning, group, member);
+  const registered = sources.stavZdrojeDph ? sources.stavZdrojeDph === 'AKTIVNI' : undefined;
+  const {rule, vat} = decide(record.dic, data, Date.now(), ceased || liquidation, warning, group, member, registered);
   const numbers = [record.dic, group].filter(Boolean);
   const date = data ? czechDate(data.generated_at) : '';
   const findings = {
@@ -200,7 +202,8 @@ function render(ico, record, list) {
     ok: group ? 'OK - mezi nespolehlivými plátci není ' + numbers.join(' ani ') + ' (ke dni ' + date + ')'
       : 'OK - DIČ není mezi nespolehlivými plátci ke dni ' + date,
     noDic: 'Podle ARES není plátcem DPH (chybí DIČ).',
-    unregistered: 'DIČ nenalezeno v registru DPH ke dni ' + date,
+    unregistered: registered === false ? 'Firma podle ARES není registrována k DPH (DIČ ' + record.dic + ' má jen pro jiné daně).'
+      : 'DIČ nenalezeno v registru DPH ke dni ' + date,
     unknown: 'Neověřeno, protože ' + ((list && list.problem) || 'seznam toto DIČ nepokrývá') + '.'
   };
   const rows = [
@@ -266,10 +269,10 @@ form.addEventListener('submit', async (event) => {
       }
       if (run === latest) render(ico, record, list);
     }
-    else if (response.status === 404) show('S1', S1, null, 'ARES toto IČO nezná.' + (checkDigitOk(ico) ? '' : ' Kontrolní číslice nesouhlasí.'));
-    else show('S1', S1, null, 'ARES neodpověděl správně (kód ' + response.status + '). Nezkontrolovaný zdroj neznamená, že riziko není.');
+    else if (response.status === 404) show('S1', S1, null, 'ARES toto IČO nezná.' + (checkDigitOk(ico) ? '' : ' Kontrolní číslice (poslední číslice IČO) nesouhlasí: nejspíš je v čísle překlep.'));
+    else show('S1', S1, null, 'ARES neodpověděl správně (kód ' + response.status + '). Firma proto není zkontrolovaná.');
   } catch (error) {
-    if (run === latest) show('S1', S1, null, 'ARES neodpověděl. Nezkontrolovaný zdroj neznamená, že riziko není.');
+    if (run === latest) show('S1', S1, null, 'ARES neodpověděl. Firma proto není zkontrolovaná.');
   } finally {
     if (run === latest) button.disabled = false;
   }

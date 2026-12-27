@@ -34,10 +34,14 @@ const cases = [
   ['S3', 'noDic', null, full, boundary, false, false, 'CZ699000000', false],
   ['S2', 'listed', 'CZ22222222', {...full, dic: ['699000000']}, boundary, false, false, 'CZ699000000', true],
   ['S2', 'listed', 'CZ00000001', full, boundary, false, false, 'CZ699000000', true],
-  ['S1', 'unknown', '22222222', partial, boundary, false, false, 'CZ699000000', true]
+  ['S1', 'unknown', '22222222', partial, boundary, false, false, 'CZ699000000', true],
+  ['S3', 'unregistered', 'CZ22222222', full, boundary, false, false, undefined, false, false],
+  ['S4', 'ok', 'CZ22222222', full, boundary, false, false, 'CZ699000000', true, false],
+  ['S2', 'listed', 'CZ00000001', full, boundary, false, false, undefined, false, false],
+  ['S1', 'ok', 'CZ22222222', full, boundary, false, true, undefined, false, true]
 ];
-cases.forEach(([rule, vat, id, data, now = boundary, stopped, warning, group, member], i) => {
-  const result = decide(id, data, now, stopped, warning, group, member);
+cases.forEach(([rule, vat, id, data, now = boundary, stopped, warning, group, member, registered], i) => {
+  const result = decide(id, data, now, stopped, warning, group, member, registered);
   if (result.rule !== rule || result.vat !== vat) throw Error('Case ' + i + ': ' + JSON.stringify(result));
 });
 // The list is read from two addresses (runs in Node; osascript skips the asynchronous part).
