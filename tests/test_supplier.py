@@ -13,7 +13,7 @@ def answer(*subjects, code='0'):
     body = ''
     for dic, unreliable, kind, name in subjects:
         accounts = ('<zverejneneUcty><ucet><standardniUcet predcisli="19" cislo="0000123456" kodBanky="0100"/></ucet>'
-                    '<ucet><nestandardniUcet cislo="CZ6508000000192000145399"/></ucet></zverejneneUcty>'
+                    '<ucet><nestandardniUcet cislo="CZ0008000000190000000001"/></ucet></zverejneneUcty>'
                     if kind == 'PLATCE_DPH' else '')
         label = f'<nazevSubjektu>{name}</nazevSubjektu>' if name else ''
         body += (f'<statusSubjektu dic="{dic}" nespolehlivyPlatce="{unreliable}" typSubjektu="{kind}">'
@@ -41,24 +41,24 @@ class Base(unittest.TestCase):
 
 class Rules(Base):
     def test_clean_firm_is_s4(self):
-        rule, _, text = self.run_check('45274649', answer(('45274649', 'NE', 'PLATCE_DPH', 'Test a.s.')))
+        rule, _, text = self.run_check('00000001', answer(('00000001', 'NE', 'PLATCE_DPH', 'Test a.s.')))
         self.assertEqual(rule, 'S4')
         self.assertIn('no flags found', text)
         self.assertIn('Not checked', text)
         self.assertNotIn('reliable to sign', text)
 
     def test_unreliable_is_s2(self):
-        self.assertEqual(self.run_check('45274649', answer(('45274649', 'ANO', 'PLATCE_DPH', 'Test a.s.')))[0], 'S2')
+        self.assertEqual(self.run_check('00000001', answer(('00000001', 'ANO', 'PLATCE_DPH', 'Test a.s.')))[0], 'S2')
 
     def test_liquidation_is_s2(self):
-        reply = answer(('25083325', 'NE', 'PLATCE_DPH', 'Test CZ, a.s. v likvidaci'))
-        self.assertEqual(self.run_check('25083325', reply)[0], 'S2')
+        reply = answer(('00000002', 'NE', 'PLATCE_DPH', 'Test CZ, a.s. v likvidaci'))
+        self.assertEqual(self.run_check('00000002', reply)[0], 'S2')
 
     def test_shortened_name_of_a_liquidated_firm(self):
         self.assertTrue(supplier.in_liquidation('TESTBANK CZ, A.S. V LIK'))
         self.assertTrue(supplier.in_liquidation('Test a.s. v likvidaci'))
         self.assertFalse(supplier.in_liquidation('Novak v Likov'))
-        self.assertFalse(supplier.in_liquidation('CEZ, A. S.             '))
+        self.assertFalse(supplier.in_liquidation('TEST, A. S.             '))
 
     def test_unknown_number(self):
         reply = answer(('99999999', 'NENALEZEN', 'NENALEZEN', None))
@@ -69,37 +69,37 @@ class Rules(Base):
         self.assertEqual(self.run_check('99999999', reply, ares=ares)[0], 'S3')
 
     def test_source_down_is_s1(self):
-        rule, findings, _ = self.run_check('45274649', offline)
+        rule, findings, _ = self.run_check('00000001', offline)
         self.assertEqual(rule, 'S1')
         self.assertIn('not checked', ' '.join(findings))
 
     def test_service_error_is_s1(self):
-        self.assertEqual(self.run_check('45274649', answer(code='3'))[0], 'S1')
+        self.assertEqual(self.run_check('00000001', answer(code='3'))[0], 'S1')
 
     def test_account_published_or_not(self):
-        reply = answer(('45274649', 'NE', 'PLATCE_DPH', 'Test a.s.'))
-        self.assertEqual(self.run_check('45274649', reply, account='19-123456/0100')[0], 'S4')
-        self.assertEqual(self.run_check('45274649', reply, account='000019-0000123456/0100')[0], 'S4')
-        self.assertEqual(self.run_check('45274649', reply, account='CZ65 0800 0000 1920 0014 5399')[0], 'S4')
-        self.assertEqual(self.run_check('45274649', reply, account='19-2000145399/0800')[0], 'S4')
-        self.assertEqual(self.run_check('45274649', reply, account='19-123456/0800')[0], 'S3')
+        reply = answer(('00000001', 'NE', 'PLATCE_DPH', 'Test a.s.'))
+        self.assertEqual(self.run_check('00000001', reply, account='19-123456/0100')[0], 'S4')
+        self.assertEqual(self.run_check('00000001', reply, account='000019-0000123456/0100')[0], 'S4')
+        self.assertEqual(self.run_check('00000001', reply, account='CZ00 0800 0000 1900 0000 0001')[0], 'S4')
+        self.assertEqual(self.run_check('00000001', reply, account='19-0000000001/0800')[0], 'S4')
+        self.assertEqual(self.run_check('00000001', reply, account='19-123456/0800')[0], 'S3')
 
     def test_repeat_makes_no_duplicate(self):
-        reply = answer(('45274649', 'NE', 'PLATCE_DPH', 'Test a.s.'))
-        self.run_check('45274649', reply)
-        self.run_check('45274649', reply)
+        reply = answer(('00000001', 'NE', 'PLATCE_DPH', 'Test a.s.'))
+        self.run_check('00000001', reply)
+        self.run_check('00000001', reply)
         self.assertEqual(self.db.execute('SELECT count(*) FROM checks').fetchone()[0], 1)
 
     def test_bad_input(self):
-        for bad in ('123', 'CZ45274649', '45274649; drop'):
+        for bad in ('123', 'CZ00000001', '00000001; drop'):
             with self.assertRaises(ValueError):
                 self.run_check(bad, offline)
         with self.assertRaises(ValueError):
-            self.run_check('45274649', offline, account='not an account')
+            self.run_check('00000001', offline, account='not an account')
 
     def test_request_carries_only_the_number(self):
-        xml = supplier.envelope(['45274649']).decode()
-        self.assertIn('<roz:dic>45274649</roz:dic>', xml)
+        xml = supplier.envelope(['00000001']).decode()
+        self.assertIn('<roz:dic>00000001</roz:dic>', xml)
 
 
 if __name__ == '__main__':

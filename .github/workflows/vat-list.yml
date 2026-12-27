@@ -1,0 +1,32 @@
+name: Refresh VAT list
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - vat_list.py
+      - .github/workflows/vat-list.yml
+
+permissions:
+  contents: write
+
+concurrency: vat-list
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: python3 vat_list.py
+      - name: Publish changed snapshot
+        run: |
+          file=data/unreliable_vat.json
+          git add -- "$file"
+          if ! git diff --cached --quiet -- "$file"; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Refresh VAT list' -- "$file"
+            git push origin HEAD:main
+          fi

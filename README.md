@@ -67,8 +67,17 @@ Illustrative rules, not an approval. A person decides.
 Open `index.html` in a browser, or serve the folder with any static host such as GitHub Pages.
 
 - ARES allows requests from a browser, so the page shows the name, legal form, date of establishment, registered address, liquidation by name, dissolution date, and, as ARES reports them, VAT registration and an insolvency-register record.
-- The tax administration service allows only its own origin, so reliability of the VAT payer and published accounts cannot be checked in the page; it links to the VAT register instead. By the rules the result stays S1 (or S2 for a dissolved company or one in liquidation).
-- Records of natural persons are not displayed. Nothing is stored; only the company number is sent, and only to ARES.
+- The page downloads [the snapshot on main](https://raw.githubusercontent.com/Viber-Bober/supplier-check/main/data/unreliable_vat.json) directly. This works independently of Pages rebuilds after automated commits. The browser matches the ARES DIČ locally, preserving leading zeros. Only ARES receives the entered IČO. The page stores no results and hides records of natural persons.
+- A match triggers S2 even in an older snapshot. Dissolution and liquidation also take precedence. An active ARES insolvency warning still asks the buyer to check ISIR (S1 unless S2 applies).
+- With no DIČ the page reports a non-payer according to ARES (S3). Only a complete list up to 72 hours old can give OK for an eligible DIČ absent from the list. A partial list keeps listed matches (S2) and fresh explicit unregistered results (S3). Every other partial result goes to the buyer (S1), including a covered NE. Missing, invalid, future or stale data cannot give OK. OK concerns the list only. It does not confirm VAT registration, check published accounts or approve payment.
+
+### VAT updates
+
+Run `python3 vat_list.py` or start **Refresh VAT list** in GitHub Actions. The workflow runs daily at 04:17 UTC and on changes to the script or workflow on main. It needs permission to push the JSON to main. Until the first successful publication the page can still show ARES results.
+
+The script calls [the Czech tax administration SOAP service](https://adisrws.mfcr.cz/dpr/axis2/services/rozhraniCRPDPH.rozhraniCRPDPHSOAP) using `getSeznamNespolehlivyPlatce`. The file contains the UTC retrieval time (`generated_at`), source URL, unique count and sorted DIČ strings without CZ. All arrays keep only eight-digit DIČs and nine-digit VAT group DIČs starting with 699. Other formats return unknown (S1) on the page. A successful refresh changes the timestamp even if membership stays the same.
+
+If the service rejects the operation, the script reads the Firms list in `n8n/daily_check.json`, resolves DIČs through ARES and calls `getStatusNespolehlivyPlatce`. A partial snapshot sets `partial` to true. Only returned DIČs appear in `covered`. An explicit NENALEZEN goes into `unregistered` (S3). A partial result can have zero matches if valid statuses were returned. Missing service status, unknown or malformed payer rows, empty replies, parsing failures and transport errors abort before replacement.
 
 ## n8n schedule
 
@@ -85,9 +94,10 @@ The same workflow ran on its schedule in a local n8n on 27 December 2026. This e
 
 ```sh
 python3 -m unittest discover -s tests
+cat vat.js tests/vat.js | node
 ```
 
-11 tests, offline, with invented service answers.
+Offline fixtures cover the Python checks and browser decisions. The second command uses Node.js. On macOS use `cat vat.js tests/vat.js | osascript -l JavaScript -` instead.
 
 ## Status and limits
 
