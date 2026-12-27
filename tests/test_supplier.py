@@ -14,7 +14,7 @@ def answer(*subjects, code='0'):
     for dic, unreliable, kind, name in subjects:
         accounts = ('<zverejneneUcty><ucet><standardniUcet predcisli="19" cislo="0000123456" kodBanky="0100"/></ucet>'
                     '<ucet><nestandardniUcet cislo="CZ0008000000190000000001"/></ucet></zverejneneUcty>'
-                    if kind == 'PLATCE_DPH' else '')
+                    if kind in ('PLATCE_DPH', 'SKUPINA_DPH') else '')
         label = f'<nazevSubjektu>{name}</nazevSubjektu>' if name else ''
         body += (f'<statusSubjektu dic="{dic}" nespolehlivyPlatce="{unreliable}" typSubjektu="{kind}">'
                  f'{accounts}{label}</statusSubjektu>')
@@ -67,6 +67,25 @@ class Rules(Base):
         self.assertIn('check digit', ' '.join(findings))
         ares = dict(ico='99999999', obchodniJmeno='Known s.r.o.')
         self.assertEqual(self.run_check('99999999', reply, ares=ares)[0], 'S3')
+
+    def test_vat_group_member(self):
+        ares = dict(dic='CZ00000001', dicSkDph='CZ699000001', obchodniJmeno='Member a.s.',
+                    seznamRegistraci=dict(stavZdrojeSkDph='AKTIVNI'))
+        own = ('00000001', 'NENALEZEN', 'NENALEZEN', None)
+        clean = ('699000001', 'NE', 'SKUPINA_DPH', None)
+        sent = []
+        rule, findings, _ = self.run_check('00000001', lambda x: sent.append(x.decode()) or answer(own, clean),
+                                           ares=ares, account='19-123456/0100')
+        self.assertEqual(rule, 'S4')
+        self.assertIn('CZ699000001', ' '.join(findings))
+        self.assertIn('<roz:dic>00000001</roz:dic><roz:dic>699000001</roz:dic>', sent[0])
+        listed = ('699000001', 'ANO', 'SKUPINA_DPH', None)
+        self.assertEqual(self.run_check('00000001', answer(own, listed), ares=ares)[0], 'S2')
+        own_listed = ('00000001', 'ANO', 'PLATCE_DPH', None)
+        self.assertEqual(self.run_check('00000001', answer(own_listed, clean), ares=ares)[0], 'S2')
+        self.assertEqual(self.run_check('00000001', answer(own), ares=ares)[0], 'S1')
+        ended = dict(ares, seznamRegistraci=dict(stavZdrojeSkDph='ZANIKLY'))
+        self.assertEqual(self.run_check('00000001', answer(own, clean), ares=ended)[0], 'S3')
 
     def test_source_down_is_s1(self):
         rule, findings, _ = self.run_check('00000001', offline)

@@ -28,10 +28,36 @@ const cases = [
   ['S3', 'noDic', null, null],
   ['S2', 'noDic', null, null, boundary, true],
   ['S1', 'ok', '22222222', full, boundary, false, true],
-  ['S2', 'listed', '00000001', full, boundary, false, true]
+  ['S2', 'listed', '00000001', full, boundary, false, true],
+  ['S4', 'ok', 'CZ22222222', full, boundary, false, false, 'CZ699000000', true],
+  ['S4', 'ok', null, full, boundary, false, false, 'CZ699000000', true],
+  ['S3', 'noDic', null, full, boundary, false, false, 'CZ699000000', false],
+  ['S2', 'listed', 'CZ22222222', {...full, dic: ['699000000']}, boundary, false, false, 'CZ699000000', true],
+  ['S2', 'listed', 'CZ00000001', full, boundary, false, false, 'CZ699000000', true],
+  ['S1', 'unknown', '22222222', partial, boundary, false, false, 'CZ699000000', true]
 ];
-cases.forEach(([rule, vat, id, data, now = boundary, stopped, warning], i) => {
-  const result = decide(id, data, now, stopped, warning);
+cases.forEach(([rule, vat, id, data, now = boundary, stopped, warning, group, member], i) => {
+  const result = decide(id, data, now, stopped, warning, group, member);
   if (result.rule !== rule || result.vat !== vat) throw Error('Case ' + i + ': ' + JSON.stringify(result));
 });
+// The list is read from two addresses (runs in Node; osascript skips the asynchronous part).
+(async () => {
+  const answer = body => Promise.resolve({ok: true, status: 200, json: () => Promise.resolve(body)});
+  const refused = status => Promise.resolve({ok: false, status});
+  const sources = [['own', 'own'], ['raw', 'raw']];
+  const load = (replies, now = boundary) => loadVat(sources, url => replies[url](), now);
+  const check = (ok, what, list) => { if (!ok) throw Error(what + ': ' + JSON.stringify(list)); };
+  let list = await load({own: () => answer(full), raw: () => refused(429)});
+  check(!list.problem && decide('CZ22222222', list.data, boundary).rule === 'S4', 'raw 429, own site works', list);
+  list = await load({own: () => refused(404), raw: () => refused(429)});
+  check(!list.data && list.problem.includes('HTTP 404') && list.problem.includes('HTTP 429'), 'both refused', list);
+  check(decide('CZ22222222', list.data, boundary).rule === 'S1', 'both refused is S1', list);
+  const old = {...full, generated_at: '2025-12-20T00:00:00Z', count: 1, dic: ['22222222']};
+  list = await load({own: () => answer(old), raw: () => answer(full)});
+  check(list.data === full, 'newest usable copy wins', list);
+  list = await load({own: () => answer(old), raw: () => Promise.reject(new TypeError('Load failed'))});
+  check(list.problem.includes('zastaralý') && decide('22222222', list.data, boundary).rule === 'S2', 'old copy still stops', list);
+  console.log('list cases passed');
+})();
+
 cases.length + ' cases passed';

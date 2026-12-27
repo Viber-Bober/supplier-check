@@ -25,13 +25,14 @@ ROOT = Path(__file__).resolve().parent
 URL = 'https://adisrws.mfcr.cz/dpr/axis2/services/rozhraniCRPDPH.rozhraniCRPDPHSOAP'
 NS = 'http://adis.mfcr.cz/rozhraniCRPDPH/'
 ACTION = NS + 'getStatusNespolehlivySubjektRozsirenyV2'
-RULES_VERSION = 'cz-1'
-RULES = """CZECH SUPPLIER RULES (illustrative, not a company policy), version cz-1
+RULES_VERSION = 'cz-2'
+RULES = """CZECH SUPPLIER RULES (not the policy of any particular company), version cz-2
 S1 cannot be checked: the tax service did not answer, or it does not know the number and there is no ARES record.
-S2 stop, head of purchasing: published as unreliable VAT payer or unreliable person, or the firm is in
-   liquidation or has ceased to exist (name or ARES record).
-S3 flag, buyer: the number is not a registered VAT subject (ARES knows the firm), or the account to be paid is
-   not among the published accounts.
+S2 stop, head of purchasing: the own tax number or the VAT group number is published as unreliable VAT payer
+   or unreliable person, or the firm is in liquidation or has ceased to exist (name or ARES record).
+S3 flag, buyer: the number is not a registered VAT subject and the firm is not in an active VAT group (ARES knows
+   the firm), or the account to be paid is not among the published accounts (own or group).
+Membership in an active VAT group is noted on the card. It is not a warning.
 S4 no flags found. Never "reliable" or "safe to sign".
 """
 NOT_CHECKED = ['insolvency register (ISIR)', 'EU and Czech sanctions lists', 'owners', 'court registers', 'news']
@@ -140,8 +141,13 @@ def in_liquidation(name):
     return 'v likvidaci' in text or len(name or '') >= 23 and bool(re.search(r' v lik(v(i(d(a(c)?)?)?)?)?$', text))
 
 
-def judge(subject, error, ares=None, account=None):
-    """(rule, findings). `ares` is the ARES record of the firm as a dict, or None when not supplied."""
+def not_found(subject):
+    return subject['type'] == 'NENALEZEN' or subject['unreliable'] == 'NENALEZEN'
+
+
+def judge(subject, error, ares=None, account=None, group=None):
+    """(rule, findings). `ares` is the ARES record of the firm as a dict, or None when not supplied.
+    `group` is (number, register answer) for the VAT group named in the ARES record, or None."""
     findings = []
     name = (ares or {}).get('obchodniJmeno') or (subject or {}).get('name')
     ceased = bool((ares or {}).get('datumZaniku'))
@@ -150,20 +156,34 @@ def judge(subject, error, ares=None, account=None):
         findings.append('The firm name says it is in liquidation (' + ('ARES' if ares else 'tax register, shortened name') + ').')
     if ceased:
         findings.append(f"ARES: ceased to exist on {ares['datumZaniku']}.")
-    if subject and (subject['unreliable'] == 'ANO' or subject['type'] == 'NESPOLEHLIVA_OSOBA'):
-        findings.append('Tax administration: published as unreliable' + (f" since {subject['since']}." if subject['since'] else '.'))
+    checked = [('', subject)] + ([(f'VAT group CZ{group[0]} ', group[1])] if group else [])
+    listed = [(who, s) for who, s in checked
+              if s and (s['unreliable'] == 'ANO' or s['type'] == 'NESPOLEHLIVA_OSOBA')]
+    for who, s in listed:
+        findings.append(f'Tax administration: {who}published as unreliable' + (f" since {s['since']}." if s['since'] else '.'))
+    if listed:
         return 'S2', findings
     if liquidation or ceased:
         return 'S2', findings
-    if subject is None:
+    if subject is None or group and group[1] is None:
         findings.append('VAT register: not checked (' + (error or 'no answer') + '). A failed source is not "no risk".')
         return 'S1', findings
-    if subject['type'] == 'NENALEZEN' or subject['unreliable'] == 'NENALEZEN':
+    registrations = (ares or {}).get('seznamRegistraci') or {}
+    member = bool(group) and registrations.get('stavZdrojeSkDph') == 'AKTIVNI' and not not_found(group[1])
+    accounts = [] if not_found(subject) else list(subject['accounts'])
+    if member:
+        accounts += group[1]['accounts']
+        findings.append(f'Note: member of VAT group CZ{group[0]} (ARES). The group is not listed as unreliable. '
+                        'Membership is not a warning.')
+        own = 'own number not registered separately' if not_found(subject) else 'own number not listed as unreliable'
+        findings.append(f'VAT register: {own}, {len(accounts)} published account(s) including the group.')
+    elif not_found(subject):
         findings.append('VAT register: number not found. A member of a VAT group has a different tax number.')
         return ('S3' if ares else 'S1'), findings
-    findings.append(f"VAT register: {subject['type']}, not listed as unreliable, {len(subject['accounts'])} published account(s).")
+    else:
+        findings.append(f"VAT register: {subject['type']}, not listed as unreliable, {len(accounts)} published account(s).")
     if account:
-        if published(account, subject['accounts']):
+        if published(account, accounts):
             findings.append('The account to be paid is among the published accounts.')
         else:
             findings.append('The account to be paid is NOT among the published accounts.')
@@ -208,7 +228,7 @@ def card(ico, name, checked, rule, findings, ares_given):
                       f'RESULT BY RULES (computed by code): {rule}: {LABEL[rule]}', ''] + findings + [
                       '', 'Not checked: ' + ', '.join(missing) + '.',
                       f'VAT status and accounts change: check again before each payment. Card too old after {until}.',
-                      'Illustrative rules, not an approval. A person decides.']) + '\n'
+                      'Not the policy of any company and not an approval. A person decides.']) + '\n'
 
 
 def check(ico, account=None, ares=None, db=None, send=post, out=None):
@@ -217,23 +237,29 @@ def check(ico, account=None, ares=None, db=None, send=post, out=None):
     if account:
         account_key(account)
     checked = now().isoformat()
-    subject, error, raw = None, None, ''
-    dic = ico
+    subject, group_subject, error, raw = None, None, None, ''
+    dic, group_dic = ico, None
     if ares and str(ares.get('dic', '')).upper().startswith('CZ'):
         dic = ares['dic'][2:]
+    if ares and str(ares.get('dicSkDph', '')).upper().startswith('CZ'):
+        group_dic = ares['dicSkDph'][2:]
     try:
-        raw = send(envelope([dic])).decode('utf-8', 'replace')
-        subject = parse(raw).get(dic)
-        if subject is None:
+        raw = send(envelope([dic] + ([group_dic] if group_dic else []))).decode('utf-8', 'replace')
+        answered = parse(raw)
+        subject, group_subject = answered.get(dic), answered.get(group_dic)
+        if subject is None or group_dic and group_subject is None:
             error = 'number missing in the answer'
     except Exception as failure:  # any failure of the source means "not checked"
         error = type(failure).__name__
-    rule, findings = judge(subject, error, ares, account)
+    group = (group_dic, group_subject) if group_dic else None
+    rule, findings = judge(subject, error, ares, account, group)
     if not valid_ico(ico):
         findings.append('Note: the check digit of this company number does not match.')
     answers = [('vat_register', subject is not None, json.dumps(subject) if subject else json.dumps(dict(error=error)))]
+    if group_subject:
+        answers.append(('vat_group', True, json.dumps(group_subject)))
     if ares:
-        keep = {k: ares.get(k) for k in ('ico', 'obchodniJmeno', 'dic', 'datumVzniku', 'datumZaniku', 'pravniForma')}
+        keep = {k: ares.get(k) for k in ('ico', 'obchodniJmeno', 'dic', 'dicSkDph', 'datumVzniku', 'datumZaniku', 'pravniForma')}
         answers.append(('ares', True, json.dumps(keep)))
     close = db is None
     db = db or connect()

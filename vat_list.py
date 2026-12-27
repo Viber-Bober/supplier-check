@@ -122,8 +122,9 @@ def tracked():
             raise ValueError('Invalid ICO')
         with urlopen(ARES + ico, timeout=20) as response:
             record = json.load(response)
-        if record.get('dic'):
-            numbers.add(normalize(record['dic']))
+        for field in ('dic', 'dicSkDph'):
+            if record.get(field):
+                numbers.add(normalize(record[field]))
     if not numbers:
         raise ValueError('No tracked VAT numbers')
     return sorted(numbers)

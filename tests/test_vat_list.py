@@ -1,3 +1,4 @@
+import io
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,6 +56,11 @@ class VatTest(unittest.TestCase):
             self.assertEqual(data['unregistered'], numbers[1:2])
             self.assertEqual(data['count'], 0)
 
+    def test_tracked_includes_vat_group(self):
+        record = b'{"dic": "CZ00000001", "dicSkDph": "CZ699000001"}'
+        with patch.object(vat, 'urlopen', side_effect=lambda *a, **k: io.BytesIO(record)):
+            self.assertEqual(vat.tracked(), ['00000001', '699000001'])
+
     def test_bad_status(self):
         for flag in ('', 'UNKNOWN'):
             with self.assertRaises(ValueError):
@@ -82,8 +88,8 @@ class VatTest(unittest.TestCase):
         self.assertEqual(directives['script-src'], {"'self'", "'unsafe-inline'"})
         self.assertEqual(directives['style-src'], {"'unsafe-inline'"})
         self.assertEqual(directives['connect-src'],
-                         {'https://ares.gov.cz', 'https://raw.githubusercontent.com'})
-        self.assertLess(html.index(policy), html.index('<script src="vat.js">'))
+                         {"'self'", 'https://ares.gov.cz', 'https://raw.githubusercontent.com'})
+        self.assertLess(html.index(policy), html.index('<script src="vat.js?v=2">'))
 
     def test_unrelated_fault_does_not_trigger_fallback(self):
         with self.assertRaises(ValueError) as caught:

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src https://ares.gov.cz https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://ares.gov.cz https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Kontrola dodavatele</title>
 <style>
@@ -32,6 +32,8 @@ dt{font-size:.85rem;color:var(--mute);margin-top:.6rem}
 dd{margin:0;overflow-wrap:anywhere}
 ol{padding-left:0;list-style:none}
 li{margin:.4rem 0}
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+th,td{border:1px solid var(--line);padding:.4rem .5rem;text-align:left;vertical-align:top}
 .flow{margin:.75rem 0 0;padding:0;list-style:none;counter-reset:step}
 .flow li{counter-increment:step;position:relative;background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:.75rem 1rem;margin:0 0 1.5rem}
 .flow li:not(:last-child)::after{content:"\2193";position:absolute;left:50%;bottom:-1.5rem;line-height:1.5rem;color:var(--mute)}
@@ -58,10 +60,10 @@ code{font-size:.85em;overflow-wrap:anywhere}
 
 <h2>Jak to funguje</h2>
 <ol class="flow">
-  <li><b>Vstup</b>: IČO dodavatele, volitelně číslo účtu k úhradě.
+  <li><b>Vstup</b>: IČO dodavatele; v programu supplier.py volitelně i číslo účtu k úhradě (tato stránka účet nekontroluje).
     <span>V repozitáři: <code>index.html</code> (IČO), <code>supplier.py</code> (IČO i účet).</span></li>
   <li><b>Registry</b>: ARES a registr plátců DPH finanční správy.
-    <span>ARES: tato stránka se ptá přímo (i na registraci k DPH a insolvenční záznam), <code>supplier.py</code> čte odpověď ARES ze souboru. Stránka porovná DIČ s denním seznamem nespolehlivých plátců. Účty kontroluje <code>supplier.py</code>.</span></li>
+    <span>ARES: tato stránka se ptá přímo (i na registraci k DPH a insolvenční záznam), <code>supplier.py</code> čte odpověď ARES ze souboru. Stránka porovná vlastní i skupinové DIČ s denním seznamem nespolehlivých plátců. Účty kontroluje <code>supplier.py</code>.</span></li>
   <li><b>Pravidla S1-S4</b>: vyhodnocuje je kód, stejný vstup dá stejný výsledek.
     <span><code>supplier.py</code> počítá S1-S4, stránka S1-S4, workflow pro n8n S1, S2 a S4.</span></li>
   <li><b>Rozhodnutí podle pravidel</b>: karta dodavatele s výsledkem a se seznamem toho, co zkontrolováno nebylo.
@@ -71,18 +73,37 @@ code{font-size:.85em;overflow-wrap:anywhere}
 </ol>
 <p class="mute">Testy v <code>tests/test_supplier.py</code> běží bez sítě. Soubor pro n8n je export denní kontroly 20 organizací, stačí v něm zvolit vlastní tabulku.</p>
 
-<h2>Pravidla</h2>
-<ol>
-  <li><b>S1 - nelze zkontrolovat:</b> finanční správa neodpověděla, nebo číslo nezná a v ARES není záznam. Předat nákupčímu.</li>
-  <li><b>S2 - stop:</b> zveřejněný nespolehlivý plátce DPH nebo nespolehlivá osoba, firma v likvidaci nebo zaniklá. Předat vedoucímu nákupu.</li>
-  <li><b>S3 - upozornění:</b> číslo není registrovaný subjekt DPH (ARES firmu zná), nebo účet k úhradě není mezi zveřejněnými účty. Předat nákupčímu.</li>
-  <li><b>S4 - žádné varovné znaky.</b> Nikdy neznamená "spolehlivá firma" ani "lze podepsat".</li>
-</ol>
-<p class="mute">Pro výsledek OK musí být seznam úplný a být nejvýše 72 hodin starý. I starší záznam o nespolehlivosti znamená stop. Účty ověřte v registru DPH před platbou.</p>
-<p class="mute">Pravidla jsou ilustrativní, nejde o firemní směrnici. Výsledek není schválení, o nákupu rozhoduje člověk. Stránka nic neukládá a zadané IČO posílá jen do ARES.</p>
+<h2>Pravidla: jak vznikne výsledek</h2>
+<dl>
+  <dt>IČO</dt><dd>Identifikační číslo osoby: 8číselné číslo firmy.</dd>
+  <dt>DIČ</dt><dd>Daňové identifikační číslo: CZ a číslice.</dd>
+  <dt>DPH</dt><dd>Daň z přidané hodnoty.</dd>
+  <dt>ARES</dt><dd>Administrativní registr ekonomických subjektů, státní přehled firem od Ministerstva financí.</dd>
+  <dt>Skupina DPH</dt><dd>Několik firem, které platí DPH pod jedním společným DIČ (začíná CZ699).</dd>
+  <dt>Nespolehlivý plátce</dt><dd>Plátce DPH, kterého finanční správa (daňový úřad) zveřejnila v seznamu nespolehlivých.</dd>
+  <dt>ISIR</dt><dd>Insolvenční rejstřík: veřejný rejstřík úpadků.</dd>
+  <dt>S1, S2, S3, S4</dt><dd>Názvy čtyř možných výsledků. Nejsou to známky.</dd>
+</dl>
+<p><b>Postup:</b></p>
+<p>1. Zadáte IČO.<br>
+2. Stránka se zeptá ARES: název, datum zániku, DIČ firmy, DIČ skupiny DPH (je-li ve skupině) a zda ARES eviduje insolvenční záznam.<br>
+3. Obě DIČ porovná se seznamem nespolehlivých plátců od finanční správy (kopie seznamu se obnovuje jednou denně).<br>
+4. Ukáže výsledek podle tabulky. Platí-li víc řádků najednou, vyhraje ten, který je v tabulce výš.</p>
+<table>
+  <tr><th>Pokud</th><th>Výsledek</th><th>Co udělat</th></tr>
+  <tr><td>Firma zanikla, nebo má v názvu "v likvidaci", nebo je její vlastní či skupinové DIČ v seznamu nespolehlivých plátců (platí i starší kopie seznamu).</td><td class="S2"><b>S2</b> stop</td><td>Zastavit a předat vedoucímu nákupu.</td></tr>
+  <tr><td>ARES IČO nezná nebo neodpověděl; nebo ARES eviduje insolvenční záznam; nebo seznam chybí, je starší než 72 hodin či je neúplný, takže DIČ nelze ověřit.</td><td class="S1"><b>S1</b> nelze dokončit</td><td>Předat nákupčímu. Insolvenční záznam ověřit v ISIR.</td></tr>
+  <tr><td>ARES neuvádí DIČ firmy (nebo DIČ není v registru DPH) a firma není v aktivní skupině DPH.</td><td><b>S3</b> upozornění</td><td>Předat nákupčímu.</td></tr>
+  <tr><td>Nic z výše uvedeného.</td><td><b>S4</b> žádné varovné znaky</td><td>Není to schválení: o dodavateli rozhodne člověk.</td></tr>
+</table>
+<p>Členství v aktivní skupině DPH samo o sobě není varování; výsledek jen dostane poznámku.</p>
+<p><b>Příklady:</b> ČEZ (45274649) - S4. Letiště Praha (28244532) - S4 s poznámkou o skupině DPH. Sberbank CZ (25083325) - S2, protože je v likvidaci; zároveň má insolvenční záznam, ale S2 je v tabulce výš než S1.</p>
+<p class="mute">Příklady odpovídají stavu registrů 27. 12. 2026.</p>
+<p><b>Tato stránka nekontroluje:</b> bankovní účet k úhradě (ověřte ho před platbou v registru DPH), obsah insolvenčního rejstříku (vidí jen značku v ARES), sankční seznamy, vlastníky, soudy ani zprávy. U fyzických osob údaje nezobrazuje.</p>
+<p class="mute">Nejde o směrnici žádné konkrétní firmy. Výsledek není schválení, o nákupu rozhoduje člověk. Stránka nic neukládá a zadané IČO posílá jen do ARES.</p>
 </main>
 
-<script src="vat.js"></script>
+<script src="vat.js?v=2"></script>
 <script>
 'use strict';
 const ARES = 'https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/';
@@ -152,7 +173,8 @@ function registration(state, active, none) {
   return 'ARES tento údaj neuvádí';
 }
 
-function render(ico, record, data) {
+function render(ico, record, list) {
+  const data = list && list.data;
   const code = String(record.pravniForma || '');
   if (!code || NATURAL_PERSON.test(code)) {
     show('', '', null, 'Stránka zobrazuje jen právnické osoby. U tohoto IČO se údaje nezobrazují.');
@@ -167,14 +189,19 @@ function render(ico, record, data) {
     : liquidation ? 'v likvidaci (podle názvu firmy)'
     : 'ARES neuvádí datum zániku a název neobsahuje likvidaci';
   const warning = insolvency === 'AKTIVNI';
-  const {rule, vat} = decide(record.dic, data, Date.now(), ceased || liquidation, warning);
+  const group = record.dicSkDph;
+  const member = Boolean(group) && sources.stavZdrojeSkDph === 'AKTIVNI';
+  const {rule, vat} = decide(record.dic, data, Date.now(), ceased || liquidation, warning, group, member);
+  const numbers = [record.dic, group].filter(Boolean);
   const date = data ? czechDate(data.generated_at) : '';
   const findings = {
-    listed: 'Nespolehlivý plátce DPH podle údajů ze dne ' + date,
-    ok: 'OK - DIČ není mezi nespolehlivými plátci ke dni ' + date,
+    listed: 'Nespolehlivý plátce DPH podle údajů ze dne ' + date + ': '
+      + numbers.filter(d => vatStatus(d, data, Date.now()) === 'listed').join(', '),
+    ok: group ? 'OK - mezi nespolehlivými plátci není ' + numbers.join(' ani ') + ' (ke dni ' + date + ')'
+      : 'OK - DIČ není mezi nespolehlivými plátci ke dni ' + date,
     noDic: 'Podle ARES není plátcem DPH (chybí DIČ).',
     unregistered: 'DIČ nenalezeno v registru DPH ke dni ' + date,
-    unknown: 'Chybí aktuální údaje pro toto DIČ. Ověřte v registru DPH.'
+    unknown: 'Neověřeno, protože ' + ((list && list.problem) || 'seznam toto DIČ nepokrývá') + '.'
   };
   const rows = [
     ['Název', name],
@@ -186,11 +213,13 @@ function render(ico, record, data) {
     ['Registrace plátce DPH podle ARES',
       registration(sources.stavZdrojeDph, 'aktivní', 'ARES registraci k DPH neeviduje')
       + (record.dic ? ', DIČ ' + record.dic : '')],
+    ...(group ? [['Skupina DPH podle ARES',
+      registration(sources.stavZdrojeSkDph, 'aktivní', 'ARES registraci skupiny neeviduje') + ', DIČ skupiny ' + group]] : []),
     ['Insolvenční rejstřík podle ARES',
       registration(insolvency, 'ARES eviduje záznam o této firmě', 'ARES žádný záznam neeviduje'),
       ISIR, 'ověřit v ISIR'],
     ['Nespolehlivý plátce DPH', findings[vat], VAT_LOOKUP, 'otevřít registr DPH'],
-    ['Zveřejněné účty', 'neověřeno'],
+    ['Zveřejněné účty', 'tato stránka účty nekontroluje'],
     ['Záznam v ARES aktualizován', czechDate(record.datumAktualizace)]
   ];
   const verdicts = {
@@ -198,18 +227,20 @@ function render(ico, record, data) {
     S3: 'S3 - upozornění. Předat nákupčímu.',
     S4: 'S4 - žádné varovné znaky v prověřených údajích.'
   };
-  show(rule, verdicts[rule], rows, warning ? 'ARES eviduje insolvenční záznam. Ověřte jej v ISIR.' : '');
+  const notes = [
+    vat === 'unknown' ? findings.unknown + ' Co dělat: zkuste to za pár minut znovu; pokud to nepomůže, ověřte DIČ přímo v registru DPH (odkaz níže) a předejte nákupčímu.' : '',
+    warning ? 'ARES eviduje insolvenční záznam. Ověřte jej v ISIR.' : '',
+    member && vat === 'ok' ? 'Poznámka: firma je ve skupině DPH ' + group + '. Zkontrolováno vlastní i skupinové DIČ; členství samo není varování.' : ''
+  ];
+  show(rule, verdicts[rule], rows, notes.filter(Boolean).join(' '));
 }
 
-async function loadVat() {
-  try {
-    const url = 'https://raw.githubusercontent.com/Viber-Bober/supplier-check/main/data/unreliable_vat.json';
-    const response = await fetch(url, {signal: AbortSignal.timeout(15000), credentials: 'omit', cache: 'no-store'});
-    return response.ok ? await response.json() : null;
-  } catch {
-    return null;
-  }
-}
+// The daily list is read both from this site and from GitHub; the newest usable copy wins.
+const VAT_SOURCES = [
+  ['tato stránka', 'data/unreliable_vat.json'],
+  ['GitHub', 'https://raw.githubusercontent.com/Viber-Bober/supplier-check/main/data/unreliable_vat.json']
+];
+const fetchList = url => fetch(url, {signal: AbortSignal.timeout(15000), credentials: 'omit', cache: 'no-store'});
 
 let latest = 0;
 form.addEventListener('submit', async (event) => {
@@ -228,12 +259,12 @@ form.addEventListener('submit', async (event) => {
     const record = response.ok ? await response.json() : null;
     if (run !== latest) return;
     if (record) {
-      let data = null;
-      if (record.dic && record.pravniForma && !NATURAL_PERSON.test(record.pravniForma)) {
+      let list = null;
+      if ((record.dic || record.dicSkDph) && record.pravniForma && !NATURAL_PERSON.test(record.pravniForma)) {
         show('', '', null, 'Ověřuji DIČ v seznamu nespolehlivých plátců...');
-        data = await loadVat();
+        list = await loadVat(VAT_SOURCES, fetchList, Date.now());
       }
-      if (run === latest) render(ico, record, data);
+      if (run === latest) render(ico, record, list);
     }
     else if (response.status === 404) show('S1', S1, null, 'ARES toto IČO nezná.' + (checkDigitOk(ico) ? '' : ' Kontrolní číslice nesouhlasí.'));
     else show('S1', S1, null, 'ARES neodpověděl správně (kód ' + response.status + '). Nezkontrolovaný zdroj neznamená, že riziko není.');
