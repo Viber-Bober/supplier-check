@@ -26,7 +26,7 @@ class VatTest(unittest.TestCase):
         self.assertNotIn('partial', data)
 
     def test_invalid_preserves_file(self):
-        with tempfile.TemporaryDirectory(dir=vat.ROOT) as folder:
+        with tempfile.TemporaryDirectory() as folder:
             target = Path(folder) / 'snapshot.json'
             target.write_text('previous')
             good = '<r:platce dic="00000001"/>'

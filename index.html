@@ -7,53 +7,148 @@
 <meta name="referrer" content="no-referrer">
 <title>Kontrola dodavatele</title>
 <style>
-:root{color-scheme:light dark;--bg:#f6f7f5;--card:#fff;--ink:#1c2523;--mute:#5d6a67;--line:#d9dedc;--accent:#0f6b5c;--stop:#a62c21;--warn:#8a5a00}
-@media (prefers-color-scheme:dark){:root{--bg:#121716;--card:#1a2120;--ink:#e8eeec;--mute:#9aa8a4;--line:#303a38;--accent:#4fc2ab;--stop:#ff8d82;--warn:#f0b84d}}
+:root{color-scheme:light dark;--paper:#f3f5f7;--card:#fff;--ink:#16212c;--mute:#566470;--line:#d9e0e6;--accent:#1d5aa6;--on-accent:#fff;
+--stop:#b42318;--stop-bg:#fdecea;--stop-bar:#b42318;--warn:#8a5300;--warn-bg:#fff1d6;--warn-bar:#d18b00;--ok:#17703f;--ok-bg:#e5f4ea;--ok-bar:#17703f}
+@media (prefers-color-scheme:dark){:root{--paper:#11161c;--card:#19212a;--ink:#e8eef3;--mute:#9fadb9;--line:#2f3a45;--accent:#8ab8f5;--on-accent:#0d1826;
+--stop:#ff9c92;--stop-bg:#3a1d1b;--stop-bar:#ff6f61;--warn:#f5bd55;--warn-bg:#342810;--warn-bar:#e0a100;--ok:#72d29c;--ok-bg:#13301f;--ok-bar:#3fae6f}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-main{max-width:40rem;margin:0 auto;padding:2rem 1rem 3rem}
-h1{font-size:1.6rem;margin:0 0 .25rem}
-h2{font-size:1.1rem;margin:2rem 0 .5rem}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 system-ui,sans-serif;overflow-wrap:break-word}
+main{max-width:40rem;margin:0 auto;padding:1.25rem 1rem 3rem}
+h1{font-size:1.75rem;line-height:1.2;margin:0}
+h2{font-size:1.25rem;line-height:1.3;margin:2.25rem 0 .75rem}
+h3{font-size:1rem;margin:1.25rem 0 .25rem}
 p{margin:.5rem 0}
 .mute{color:var(--mute)}
+.small{font-size:.9rem}
 a{color:var(--accent)}
-form{display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-end;margin-top:1.25rem}
-label{display:block;font-size:.85rem;color:var(--mute)}
-input,button{font:inherit;padding:.55rem .75rem;border-radius:.4rem;border:1px solid var(--line)}
-input{background:var(--card);color:var(--ink);width:12rem}
-button{background:var(--accent);color:var(--bg);border-color:var(--accent);cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.lead{margin:.25rem 0 0}
+form{margin-top:1rem}
+label{display:block;font-weight:600;margin-bottom:.35rem}
+.entry{display:flex;gap:.5rem}
+input,button{font:inherit;font-size:1.125rem;min-height:3rem;padding:.5rem .9rem;border-radius:.5rem;border:1px solid var(--line)}
+input{flex:1;min-width:0;background:var(--card);color:var(--ink);border-color:var(--mute)}
+input::placeholder{color:var(--mute);opacity:.8}
+button{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:600;cursor:pointer}
 button:disabled{opacity:.6;cursor:wait}
-#result:not(:empty){margin-top:1.25rem;background:var(--card);border:1px solid var(--line);border-radius:.6rem;padding:1rem}
-.verdict{font-weight:700;margin-top:0}
-.S1{color:var(--warn)}
-.S2{color:var(--stop)}
-dl{margin:.75rem 0 0}
-dt{font-size:.85rem;color:var(--mute);margin-top:.6rem}
+#result:not(:empty){margin-top:1.25rem}
+.box,.rule,.verdict{background:var(--card);border:1px solid var(--line);border-radius:.6rem}
+.box{padding:.25rem 1rem}
+.verdict,.rule{border-left:.5rem solid var(--mute)}
+.verdict{padding:1rem;margin:0}
+.S1,.S3{--tone:var(--warn);--tint:var(--warn-bg);--bar:var(--warn-bar)}
+.S2{--tone:var(--stop);--tint:var(--stop-bg);--bar:var(--stop-bar)}
+.S4{--tone:var(--ok);--tint:var(--ok-bg);--bar:var(--ok-bar)}
+.verdict.S1,.verdict.S2,.verdict.S3,.verdict.S4{background:var(--tint);border-color:var(--bar)}
+.head{display:flex;gap:.9rem;align-items:center}
+.code{font-size:2.75rem;line-height:1;font-weight:800;color:var(--tone)}
+.title{font-size:1.25rem;line-height:1.25;font-weight:700;color:var(--tone)}
+.title::first-letter{text-transform:uppercase}
+.act{font-size:1.125rem;font-weight:600;margin:.6rem 0 0}
+.who{margin:.35rem 0 0}
+.note{margin:.75rem 0}
+dl{margin:0}
+dt{font-size:.9rem;color:var(--mute)}
 dd{margin:0;overflow-wrap:anywhere}
-ol{padding-left:0;list-style:none}
+.facts div{padding:.6rem 0;border-top:1px solid var(--line)}
+.facts div:first-child{border-top:0}
+.facts a{white-space:nowrap}
+.rule{border-left-color:var(--bar);padding:.75rem 1rem;margin:.6rem 0}
+.rule h3{margin:0;color:var(--tone);font-size:1.125rem}
+.rule p{margin:.35rem 0 0}
+.rule .do{font-weight:600}
+.rule .hit{display:none}
+.rule.on{background:var(--tint);border-color:var(--bar)}
+.rule.on .hit{display:inline-block;margin:0 0 .35rem;padding:0 .6rem;border-radius:1rem;background:var(--card);font-size:.9rem;font-weight:600}
+ol{padding-left:1.4rem;margin:.5rem 0}
+ul{padding-left:1.2rem}
 li{margin:.4rem 0}
-table{border-collapse:collapse;width:100%;font-size:.85rem}
-th,td{border:1px solid var(--line);padding:.4rem .5rem;text-align:left;vertical-align:top}
-code{font-size:.85em;overflow-wrap:anywhere}
+details{border-top:1px solid var(--line);padding:.25rem 0}
+details:last-of-type{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600;padding:.75rem 0;min-height:3rem}
+details dt{margin-top:.6rem}
+code{font-size:.9em;overflow-wrap:anywhere}
+@media (min-width:62rem){
+main{max-width:72rem;padding-top:2.5rem}
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3rem;align-items:start}
+.top h2{margin-top:0}
+.more{max-width:40rem}
+}
 </style>
 </head>
 <body>
 <main>
+<div class="top">
+<div>
 <h1>Kontrola dodavatele</h1>
-<p class="mute">Kontrola dodavatele před objednávkou nebo platbou, pro nákupčího (člověka, který dodavatele vybírá a objednává). Zadejte IČO firmy a stiskněte Zkontrolovat.</p>
-<p class="mute">IČO je 8místné číslo firmy: najdete ho na faktuře nebo smlouvě dodavatele. Kratší číslo doplňte nulami zleva.</p>
+<p class="lead">Před objednávkou nebo platbou.</p>
+<p class="mute small">Pro nákupčího (člověka, který dodavatele vybírá a objednává).</p>
 
 <form id="form" novalidate>
-  <div>
-    <label for="ico">IČO (8 číslic)</label>
+  <label for="ico">IČO (8 číslic)</label>
+  <div class="entry">
     <input id="ico" name="ico" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="např. 45274649">
+    <button id="go" type="submit">Zkontrolovat</button>
   </div>
-  <button id="go" type="submit">Zkontrolovat</button>
+  <p class="mute small">IČO je 8místné číslo firmy: najdete ho na faktuře nebo smlouvě dodavatele. Kratší číslo doplňte nulami zleva.</p>
 </form>
 
 <section id="result" aria-live="polite"></section>
+</div>
 
+<div>
 <h2>Pravidla: jak vznikne výsledek</h2>
+<div class="rule S2" data-rule="S2"><span class="hit">Platí pro tuto firmu</span><h3>S2 stop</h3>
+  <p>Firma zanikla, nebo má v názvu "v likvidaci" (firma se ruší), nebo je její vlastní či skupinové DIČ v seznamu nespolehlivých plátců (platí i starší kopie seznamu).</p>
+  <p class="do">Zastavit a předat vedoucímu nákupu.</p></div>
+<div class="rule S1" data-rule="S1"><span class="hit">Platí pro tuto firmu</span><h3>S1 nelze dokončit</h3>
+  <p>ARES IČO nezná nebo neodpověděl; nebo ARES eviduje insolvenční záznam; nebo seznam chybí, je starší než 72 hodin či je neúplný, takže DIČ nelze ověřit.</p>
+  <p class="do">Předat nákupčímu. Insolvenční záznam ověřit v ISIR.</p></div>
+<div class="rule S3" data-rule="S3"><span class="hit">Platí pro tuto firmu</span><h3>S3 upozornění</h3>
+  <p>Firma není plátcem DPH (ARES neuvádí DIČ nebo registraci k DPH) a není ani v aktivní skupině DPH.</p>
+  <p class="do">Předat nákupčímu.</p></div>
+<div class="rule S4" data-rule="S4"><span class="hit">Platí pro tuto firmu</span><h3>S4 žádné varovné znaky</h3>
+  <p>Nic z výše uvedeného.</p>
+  <p class="do">Není to schválení: o dodavateli rozhodne člověk. Před platbou ověřte účet v registru DPH.</p></div>
+<p class="small">Platí-li víc pravidel najednou, vyhraje to výš. Členství v aktivní skupině DPH samo o sobě není varování; výsledek jen dostane poznámku.</p>
+</div>
+</div>
+
+<div class="more">
+<h2>Jak před platbou ověřit účet</h2>
+<ol>
+  <li>Otevřete <a href="https://adisspr.mfcr.cz/dpr/DphReg" target="_blank" rel="noopener noreferrer">registr DPH</a> (veřejný web finanční správy).</li>
+  <li>Do pole za CZ napište číslice DIČ (u člena skupiny DIČ skupiny) a stiskněte Hledej.</li>
+  <li>Účet z faktury musí být v části "Bankovní účty určené ke zveřejnění". Když tam není, neplaťte na něj a předejte nákupčímu.</li>
+</ol>
+<p><b>Tato stránka nekontroluje:</b> bankovní účet k úhradě, obsah insolvenčního rejstříku (vidí jen značku v ARES), sankční seznamy, vlastníky, soudy ani zprávy. U fyzických osob údaje nezobrazuje.</p>
+<p class="mute small">Nejde o směrnici žádné konkrétní firmy. Výsledek není schválení, o nákupu rozhoduje člověk. Stránka nic neukládá a zadané IČO posílá jen do ARES.</p>
+
+<h2>Když něco nejde</h2>
+<dl class="box facts">
+  <div><dt>"IČO má 8 číslic"</dt><dd>Zadejte 8 číslic, kratší číslo doplňte nulami zleva.</dd></div>
+  <div><dt>"ARES neodpověděl"</dt><dd>Zkuste to za pár minut. Do té doby firma není zkontrolovaná.</dd></div>
+  <div><dt>"seznam se nepodařilo stáhnout" (s kódy HTTP, to je číslo chyby serveru)</dt><dd>Zkuste to za pár minut. Pokud to trvá, ověřte DIČ v <a href="https://adisspr.mfcr.cz/dpr/DphReg" target="_blank" rel="noopener noreferrer">registru DPH</a>.</dd></div>
+  <div><dt>"seznam je zastaralý"</dt><dd>Ověřte DIČ v registru DPH. Seznam obnovuje správce stránky (autor projektu); dejte mu vědět přes repozitář na GitHubu.</dd></div>
+</dl>
+
+<h2>Podrobnosti</h2>
+<details>
+<summary>Postup kontroly</summary>
+<ol>
+  <li>Zadáte IČO.</li>
+  <li>Stránka se v tu chvíli zeptá ARES: název, datum zániku (den, kdy firma přestala existovat), DIČ firmy, DIČ skupiny DPH (je-li ve skupině), registraci k DPH a zda ARES eviduje insolvenční záznam (zápis o úpadkovém řízení).</li>
+  <li>DIČ firmy a DIČ skupiny (má-li ji) porovná se seznamem nespolehlivých plátců od finanční správy (kopie seznamu se obnovuje jednou denně).</li>
+  <li>Ukáže výsledek podle pravidel. Platí-li víc pravidel najednou, vyhraje to, které je výš.</li>
+</ol>
+</details>
+<details>
+<summary>Příklady</summary>
+<p>ČEZ (45274649) - S4. Letiště Praha (28244532) - S4 s poznámkou o skupině DPH. Sberbank CZ (25083325) - S2, protože je v likvidaci; zároveň má insolvenční záznam, ale S2 má přednost před S1.</p>
+<p class="mute small">Příklady odpovídají stavu registrů 27. 12. 2026.</p>
+</details>
+<details>
+<summary>Slovníček pojmů</summary>
 <dl>
   <dt>IČO</dt><dd>Identifikační číslo osoby: 8číselné číslo firmy.</dd>
   <dt>DIČ</dt><dd>Daňové identifikační číslo: CZ a číslice.</dd>
@@ -65,35 +160,9 @@ code{font-size:.85em;overflow-wrap:anywhere}
   <dt>S1, S2, S3, S4</dt><dd>Názvy čtyř možných výsledků. Nejsou to známky.</dd>
   <dt>Nákupčí, vedoucí nákupu</dt><dd>Člověk, který objednává, a jeho nadřízený.</dd>
 </dl>
-<p><b>Postup:</b></p>
-<p>1. Zadáte IČO.<br>
-2. Stránka se v tu chvíli zeptá ARES: název, datum zániku (den, kdy firma přestala existovat), DIČ firmy, DIČ skupiny DPH (je-li ve skupině), registraci k DPH a zda ARES eviduje insolvenční záznam (zápis o úpadkovém řízení).<br>
-3. DIČ firmy a DIČ skupiny (má-li ji) porovná se seznamem nespolehlivých plátců od finanční správy (kopie seznamu se obnovuje jednou denně).<br>
-4. Ukáže výsledek podle tabulky. Platí-li víc řádků najednou, vyhraje ten, který je v tabulce výš.</p>
-<table>
-  <tr><th>Pokud</th><th>Výsledek</th><th>Co udělat</th></tr>
-  <tr><td>Firma zanikla, nebo má v názvu "v likvidaci" (firma se ruší), nebo je její vlastní či skupinové DIČ v seznamu nespolehlivých plátců (platí i starší kopie seznamu).</td><td class="S2"><b>S2</b> stop</td><td>Zastavit a předat vedoucímu nákupu.</td></tr>
-  <tr><td>ARES IČO nezná nebo neodpověděl; nebo ARES eviduje insolvenční záznam; nebo seznam chybí, je starší než 72 hodin či je neúplný, takže DIČ nelze ověřit.</td><td class="S1"><b>S1</b> nelze dokončit</td><td>Předat nákupčímu. Insolvenční záznam ověřit v ISIR.</td></tr>
-  <tr><td>Firma není plátcem DPH (ARES neuvádí DIČ nebo registraci k DPH) a není ani v aktivní skupině DPH.</td><td><b>S3</b> upozornění</td><td>Předat nákupčímu.</td></tr>
-  <tr><td>Nic z výše uvedeného.</td><td><b>S4</b> žádné varovné znaky</td><td>Není to schválení: o dodavateli rozhodne člověk. Před platbou ověřte účet v registru DPH.</td></tr>
-</table>
-<p>Členství v aktivní skupině DPH samo o sobě není varování; výsledek jen dostane poznámku.</p>
-<p><b>Příklady:</b> ČEZ (45274649) - S4. Letiště Praha (28244532) - S4 s poznámkou o skupině DPH. Sberbank CZ (25083325) - S2, protože je v likvidaci; zároveň má insolvenční záznam, ale S2 je v tabulce výš než S1.</p>
-<p class="mute">Příklady odpovídají stavu registrů 27. 12. 2026.</p>
-<p><b>Jak před platbou ověřit účet:</b> otevřete <a href="https://adisspr.mfcr.cz/dpr/DphReg" target="_blank" rel="noopener noreferrer">registr DPH</a> (veřejný web finanční správy), do pole za CZ napište číslice DIČ (u člena skupiny DIČ skupiny) a stiskněte Hledej. Účet z faktury musí být v části "Bankovní účty určené ke zveřejnění". Když tam není, neplaťte na něj a předejte nákupčímu.</p>
-<p><b>Tato stránka nekontroluje:</b> bankovní účet k úhradě, obsah insolvenčního rejstříku (vidí jen značku v ARES), sankční seznamy, vlastníky, soudy ani zprávy. U fyzických osob údaje nezobrazuje.</p>
-<p class="mute">Nejde o směrnici žádné konkrétní firmy. Výsledek není schválení, o nákupu rozhoduje člověk. Stránka nic neukládá a zadané IČO posílá jen do ARES.</p>
-
-<h2>Když něco nejde</h2>
-<table>
-  <tr><th>Co vidíte</th><th>Co udělat</th></tr>
-  <tr><td>"IČO má 8 číslic"</td><td>Zadejte 8 číslic, kratší číslo doplňte nulami zleva.</td></tr>
-  <tr><td>"ARES neodpověděl"</td><td>Zkuste to za pár minut. Do té doby firma není zkontrolovaná.</td></tr>
-  <tr><td>"seznam se nepodařilo stáhnout" (s kódy HTTP, to je číslo chyby serveru)</td><td>Zkuste to za pár minut. Pokud to trvá, ověřte DIČ v <a href="https://adisspr.mfcr.cz/dpr/DphReg" target="_blank" rel="noopener noreferrer">registru DPH</a>.</td></tr>
-  <tr><td>"seznam je zastaralý"</td><td>Ověřte DIČ v registru DPH. Seznam obnovuje správce stránky (autor projektu); dejte mu vědět přes repozitář na GitHubu.</td></tr>
-</table>
-
-<h2>Z čeho se projekt skládá</h2>
+</details>
+<details>
+<summary>Z čeho se projekt skládá</summary>
 <p>Jsou to tři samostatné nástroje se stejnými pravidly S1-S4. Výsledky si nepředávají. Spravuje je autor projektu.</p>
 <ul>
   <li><b>Tato stránka</b> (<code>index.html</code>, <code>vat.js</code>): kontrola jednoho IČO v prohlížeči.</li>
@@ -102,6 +171,8 @@ code{font-size:.85em;overflow-wrap:anywhere}
 </ul>
 <p>Seznam nespolehlivých plátců pro tuto stránku stahuje jednou denně od finanční správy automat na GitHubu. Prohlížeč se finanční správy sám zeptat neumí, proto stránka nevidí zveřejněné účty.</p>
 <p>Tato stránka se nijak neinstaluje. Program a denní kontrolu spouští technicky zdatnější uživatel; návod je v <a href="https://github.com/Viber-Bober/supplier-check" target="_blank" rel="noopener noreferrer">repozitáři</a> (úložišti kódu). Kontrola čísla účtu je navíc jen v programu.</p>
+</details>
+</div>
 </main>
 
 <script src="vat.js?v=2"></script>
@@ -136,13 +207,14 @@ function el(tag, text, cls) {
   return node;
 }
 
-// Everything that comes from the register is written with textContent, never as HTML.
-function show(rule, verdict, rows, note) {
-  result.replaceChildren();
-  if (verdict) result.append(el('p', verdict, 'verdict ' + rule));
-  if (note) result.append(el('p', note));
-  if (!rows) return;
-  const list = el('dl');
+// Rows that answer "may I order" come first; the rest identifies the company.
+const CHECKS = ['Nespolehlivý plátce DPH', 'Insolvenční rejstřík podle ARES', 'Právní stav podle ARES',
+  'Registrace plátce DPH podle ARES', 'Skupina DPH podle ARES', 'Zveřejněné účty'];
+// S4 has no action in its verdict; this is the one of its rule.
+const AFTER_S4 = 'Není to schválení. Před platbou ověřte účet v registru DPH.';
+
+function factList(rows) {
+  const list = el('dl', '', 'box facts');
   for (const [term, value, href, label] of rows) {
     const dd = el('dd', value);
     if (href) {
@@ -152,9 +224,33 @@ function show(rule, verdict, rows, note) {
       link.rel = 'noopener noreferrer';
       dd.append(' - ', link);
     }
-    list.append(el('dt', term), dd);
+    const pair = el('div');
+    pair.append(el('dt', term), dd);
+    list.append(pair);
   }
-  result.append(list);
+  return list;
+}
+
+// Everything that comes from the register is written with textContent, never as HTML.
+function show(rule, verdict, rows, note) {
+  result.replaceChildren();
+  for (const item of document.querySelectorAll('.rule')) item.classList.toggle('on', item.dataset.rule === rule);
+  if (verdict) {
+    const [, code, title, action] = /^(S\d) - ([^.]+)\.\s*(.*)$/.exec(verdict);
+    const box = el('div', '', 'verdict ' + rule);
+    const head = el('div', '', 'head');
+    head.append(el('span', code, 'code'), el('span', title, 'title'));
+    box.append(head, el('p', action || (rule === 'S4' ? AFTER_S4 : ''), 'act'));
+    const name = (rows || []).find(row => row[0] === 'Název');
+    if (name) box.append(el('p', name[1] + ', IČO ' + input.value.replace(/\s/g, ''), 'who'));
+    result.append(box);
+  }
+  if (note) result.append(el('p', note, verdict ? 'note' : 'box'));
+  if (!rows) return;
+  const checks = rows.filter(row => CHECKS.includes(row[0]))
+    .sort((a, b) => CHECKS.indexOf(a[0]) - CHECKS.indexOf(b[0]));
+  result.append(el('h3', 'Co bylo ověřeno'), factList(checks),
+    el('h3', 'Údaje o firmě'), factList(rows.filter(row => !CHECKS.includes(row[0]))));
 }
 
 const S1 = 'S1 - kontrolu nelze dokončit. Předat nákupčímu.';

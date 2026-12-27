@@ -43,24 +43,19 @@ Checks a Czech company before you order from it or pay it: what the public regis
 
 ## How the parts connect
 
-```text
-CONNECTED (one chain)
+One connected chain:
 
-  GitHub Actions (daily) --> list of unreliable payers --+
-  ARES (asked at the moment of the check) ---------------+
-                                                         v
-  a person types an IČO ---------------------------> web page --> S1-S4 --> a person decides
+<p><img src="docs/chain.svg" width="360" alt="A person types an IČO. The web page asks ARES and reads the list of unreliable payers, which GitHub Actions refreshes daily. It gives S1 to S4 and a person decides."></p>
 
-STILL SEPARATE (nothing passes between these and the chain above)
+Still separate: nothing passes between these and the chain above.
 
-  supplier.py        IČO --> ARES + tax service --> card file                   by hand
-  n8n                20 organisations --> ARES + tax service --> n8n table      daily 08:41
-  Make               one fixed IČO --> ARES --> result stays in Make            daily 12:43
-  Power Automate A   invoice vs contract rules --> approval --> Excel log       by hand
-  Power Automate B   Excel rows marked New --> approval --> Excel log           daily 12:50
-  Copilot Studio     answers from its own files --> approval --> Excel log     when asked
-  Zapier             ARES check by e-mail; a Telegram reminder                  Mondays
-```
+- **supplier.py**, by hand: IČO → ARES + tax service → card file
+- **n8n**, daily 08:41: 20 organisations → ARES + tax service → n8n table
+- **Make**, daily 12:43: one fixed IČO → ARES → result stays in Make
+- **Power Automate A**, by hand: invoice vs contract rules → approval → Excel log
+- **Power Automate B**, daily 12:50: Excel rows marked New → approval → Excel log
+- **Copilot Studio**, when asked: answers from its own files → approval → Excel log
+- **Zapier**, Mondays: ARES check by e-mail; a Telegram reminder
 
 Power Automate A, B and Copilot Studio share one Excel log and one approvals inbox, nothing else. Their contracts are invented. Make, Zapier and the Copilot agent have their own rules and do not read the unreliable-payer list. n8n, Make, Power Automate, Copilot Studio and Zapier run in the author's accounts; only the n8n workflow has a copy in this repository.
 
