@@ -38,12 +38,12 @@ function decide(dic, data, now, stopped, insolvency, group, member, registered) 
 
 // Why this copy of the list cannot give OK; '' when it can.
 function listProblem(data, now) {
-  if (!data || !Array.isArray(data.dic) || Number.isNaN(Date.parse(data.generated_at))) return 'seznam má neplatný formát';
+  if (!data || !Array.isArray(data.dic) || Number.isNaN(Date.parse(data.generated_at))) return 'the list has an invalid format';
   const age = now - Date.parse(data.generated_at);
-  if (age < 0) return 'seznam má datum v budoucnosti, zkontrolujte čas v počítači';
-  if (age > 72 * 3600000) return 'seznam je zastaralý: je starý ' + Math.ceil(age / 3600000) + ' h, platí nejvýše 72 h';
+  if (age < 0) return 'the list is dated in the future, check the clock on your computer';
+  if (age > 72 * 3600000) return 'the list is out of date: it is ' + Math.ceil(age / 3600000) + ' h old, the limit is 72 h';
   if (data.partial !== undefined || data.complete === false || data.incomplete === true
-      || !data.count || data.count !== data.dic.length) return 'seznam je neúplný';
+      || !data.count || data.count !== data.dic.length) return 'the list is incomplete';
   return '';
 }
 
@@ -54,8 +54,8 @@ function pickList(answers, now) {
   const readable = answers.filter(a => a.data && Array.isArray(a.data.dic)).sort((a, b) => time(b) - time(a));
   const best = readable.find(a => !listProblem(a.data, now)) || readable[0];
   if (best) return {data: best.data, problem: listProblem(best.data, now)};
-  const why = answers.map(a => a.from + ': ' + (a.error || 'neplatná odpověď')).join('; ');
-  return {data: null, problem: 'seznam se nepodařilo stáhnout (' + why + ')'};
+  const why = answers.map(a => a.from + ': ' + (a.error || 'invalid reply')).join('; ');
+  return {data: null, problem: 'the list could not be downloaded (' + why + ')'};
 }
 
 // sources: [name, url] pairs. All are asked at once; one failing source does not matter.
@@ -66,8 +66,8 @@ async function loadVat(sources, fetcher, now) {
       if (!response.ok) return {from, error: 'HTTP ' + response.status};
       return {from, data: await response.json()};
     } catch (error) {
-      return {from, error: error && error.name === 'TimeoutError' ? 'vypršel čas'
-        : error instanceof SyntaxError ? 'neplatná odpověď' : 'spojení selhalo'};
+      return {from, error: error && error.name === 'TimeoutError' ? 'timed out'
+        : error instanceof SyntaxError ? 'invalid reply' : 'connection failed'};
     }
   }));
   return pickList(answers, now);

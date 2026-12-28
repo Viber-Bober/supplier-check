@@ -60,7 +60,7 @@ cases.forEach(([rule, vat, id, data, now = boundary, stopped, warning, group, me
   list = await load({own: () => answer(old), raw: () => answer(full)});
   check(list.data === full, 'newest usable copy wins', list);
   list = await load({own: () => answer(old), raw: () => Promise.reject(new TypeError('Load failed'))});
-  check(list.problem.includes('zastaralý') && decide('22222222', list.data, boundary).rule === 'S2', 'old copy still stops', list);
+  check(list.problem.includes('out of date') && decide('22222222', list.data, boundary).rule === 'S2', 'old copy still stops', list);
   console.log('list cases passed');
 })();
 

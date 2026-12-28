@@ -1,121 +1,121 @@
-# Kontrola dodavatele a nákup od žádanky po platbu
+# Supplier check and purchasing from request to payment
 
-**Co to je:** nástroje, které před objednávkou nebo platbou prověří českou firmu podle IČO ve veřejných registrech a vedou nákup od žádanky přes objednávku, příjem zboží a fakturu po označení platby; rozhoduje vždy člověk.
+**What it is:** tools that check a Czech company by its IČO (company ID number) in public registers before an order or a payment, and run a purchase from the request through the order, goods receipt and invoice to marking it as paid. A person always decides.
 
-- Stav popisu: 28. 12. 2026.
-- Prověrka firem pracuje se skutečnými veřejnými registry.
-- V nákupním řetězci jsou **všechny firmy, smlouvy, částky a faktury smyšlené (testovací údaje)**. Peníze se nikam neposílají.
-- Autor: Yaroslav Mykolaienko. Kód a toky vznikly s pomocí AI agentů.
+- This description is as of 28 December 2026.
+- The company check works with real public registers.
+- In the purchasing chain **all companies, contracts, amounts and invoices are made up (test data)**. No money is sent anywhere.
+- Author: Yaroslav Mykolaienko. The code and the flows were built with the help of AI agents.
 
-**Webová stránka, nic se neinstaluje:** <https://viber-bober.github.io/supplier-check/>
+**Web page, nothing to install:** <https://viber-bober.github.io/supplier-check/>
 
-## Obsah
+## Contents
 
-1. [Dvě části a co mezi nimi není propojeno](#1-dvě-části-a-co-mezi-nimi-není-propojeno)
-2. [Kdo to používá a kdy](#2-kdo-to-používá-a-kdy)
-3. [Schéma: co s čím souvisí](#3-schéma-co-s-čím-souvisí)
-4. [Část A: prověrka firmy](#4-část-a-prověrka-firmy)
-5. [Část B: nákup od žádanky po platbu](#5-část-b-nákup-od-žádanky-po-platbu)
-6. [Jak nahrát fakturu ISDOC](#6-jak-nahrát-fakturu-isdoc)
-7. [Pravidla pro faktury a stavy](#7-pravidla-pro-faktury-a-stavy)
-8. [Asistent v Copilot Studiu](#8-asistent-v-copilot-studiu)
-9. [Když něco nejde](#9-když-něco-nejde)
-10. [Co systém nedělá, co není propojeno a co není ověřeno](#10-co-systém-nedělá-co-není-propojeno-a-co-není-ověřeno)
-11. [Nastavení v jednotlivých systémech (snímky)](#11-nastavení-v-jednotlivých-systémech-snímky)
-12. [Slovníček](#12-slovníček)
-13. [Soubory a testy](#13-soubory-a-testy)
+1. [Two parts and what is not connected between them](#1-two-parts-and-what-is-not-connected-between-them)
+2. [Who uses it and when](#2-who-uses-it-and-when)
+3. [Diagram: what is linked to what](#3-diagram-what-is-linked-to-what)
+4. [Part A: company check](#4-part-a-company-check)
+5. [Part B: purchasing from request to payment](#5-part-b-purchasing-from-request-to-payment)
+6. [How to upload an ISDOC invoice](#6-how-to-upload-an-isdoc-invoice)
+7. [Invoice rules and statuses](#7-invoice-rules-and-statuses)
+8. [Assistant in Copilot Studio](#8-assistant-in-copilot-studio)
+9. [When something does not work](#9-when-something-does-not-work)
+10. [What the system does not do, what is not connected and what is not verified](#10-what-the-system-does-not-do-what-is-not-connected-and-what-is-not-verified)
+11. [Settings in each system (screenshots)](#11-settings-in-each-system-screenshots)
+12. [Glossary](#12-glossary)
+13. [Files and tests](#13-files-and-tests)
 
-## 1. Dvě části a co mezi nimi není propojeno
+## 1. Two parts and what is not connected between them
 
-| Část | Co dělá | Kde běží | Lze spustit z tohoto repozitáře |
+| Part | What it does | Where it runs | Can be run from this repository |
 |---|---|---|---|
-| **A. Prověrka firmy** | podle IČO zjistí, co o firmě říkají registry, a vydá výsledek S1 až S4 | webová stránka, program `supplier.py`, n8n, Make | ano: web, program, n8n |
-| **B. Nákup a asistent** | žádanka, objednávka, příjem, faktura, párování, platba; asistent vysvětluje, proč faktura stojí | Power Automate, Excel, Approvals, Copilot Studio v účtu autora | ne: toky v repozitáři nejsou |
+| **A. Company check** | by IČO, finds what the registers say about the company and gives a result from S1 to S4 | web page, the `supplier.py` program, n8n, Make | yes: web page, program, n8n |
+| **B. Purchasing and assistant** | request, order, goods receipt, invoice, matching, payment; the assistant explains why an invoice is stuck | Power Automate, Excel, Approvals, Copilot Studio in the author's account | no: the flows are not in the repository |
 
-**Části A a B nejsou propojené.** Výsledek prověrky z části A se do nákupu sám nepřenese.
+**Parts A and B are not connected.** A check result from part A does not move into purchasing by itself.
 
-## 2. Kdo to používá a kdy
+## 2. Who uses it and when
 
-| Kdo | Kdy | Co udělá |
+| Who | When | What they do |
 |---|---|---|
-| Nákupčí (vybírá dodavatele a objednává) | před smlouvou, objednávkou nebo platbou | zadá IČO na webové stránce |
-| Zaměstnanec | potřebuje něco koupit | spustí PR1 |
-| Schvalovatel | přijde mu karta v Approvals | klikne Approve nebo Reject |
-| Nákupčí | po schválení žádanky | spustí PR2; nového dodavatele zakládá PR0 |
-| Sklad | zboží dorazilo | spustí PR3 |
-| Účetní | přišla faktura | spustí PR4, pak PR5; před platbou PR6, po platbě PR7 |
+| Buyer (chooses suppliers and orders) | before a contract, an order or a payment | enters the IČO on the web page |
+| Employee | needs to buy something | starts PR1 |
+| Approver | gets a card in Approvals | clicks Approve or Reject |
+| Buyer | after the request is approved | starts PR2; a new supplier is added with PR0 |
+| Warehouse | the goods have arrived | starts PR3 |
+| Accountant | an invoice has come in | starts PR4, then PR5; PR6 before payment, PR7 after payment |
 
-PR0 až PR7 jsou toky Power Automate. Ve zkouškách hraje všechny tyto role jeden účet a schvalování klikal AI agent při testu (komentář začíná `TEST by Claude`).
+PR0 to PR7 are Power Automate flows (a flow is a chain of automatic steps). In testing, one account plays all these roles, and the approvals were clicked by an AI agent during the test (the comment starts with `TEST by Claude`).
 
-## 3. Schéma: co s čím souvisí
+## 3. Diagram: what is linked to what
 
-Plná čára: propojeno a zkoušeno. Přerušovaná: nepropojeno nebo neověřeno.
+Solid line: connected and tested. Dashed line: not connected or not verified.
 
-<p><img src="docs/img/schema_nakup.png" width="480" alt="Schéma nákupu: toky PR0 až PR7 v Power Automate, listy Excelu, schvalování v Approvals, asistent v Copilot Studiu a samostatná prověrka firmy (web, Python, n8n, Make)."></p>
+<p><img src="docs/img/schema_nakup.png" width="480" alt="Purchasing diagram: Power Automate flows PR0 to PR7, Excel sheets, approvals in Approvals, the assistant in Copilot Studio and the separate company check (web, Python, n8n, Make)."></p>
 
-### Kdo za co odpovídá a jak si části předávají data
+### Which part does what and how data is passed
 
-| Část | Za co odpovídá | Odkud bere | Kam předává |
+| Part | Responsible for | Takes data from | Passes it to |
 |---|---|---|---|
-| Webová stránka (`index.html`, `vat.js`) | prověrka jednoho IČO | ARES, soubor se seznamem nespolehlivých plátců | jen na obrazovku |
-| GitHub Actions (`vat_list.py`) | obnovuje seznam nespolehlivých plátců | finanční správa | `data/unreliable_vat.json` |
-| `supplier.py` | prověrka IČO a účtu z příkazové řádky | ARES, finanční správa | soubor `cards/<IČO>.txt` a `.json`, historie v `data/supplier.sqlite` |
-| n8n | denně prověří 20 státních a velkých organizací | ARES, registr DPH | tabulka v n8n |
-| Make (2 scénáře) | prověrka firmy a účtu; denní dotaz na jednu firmu | ARES, registr DPH | zůstává v Make |
-| Power Automate PR0 až PR7 | samotný nákupní proces | to, co zadá člověk, a soubor faktury | jeden sešit Excel: listy `Suppliers`, `Requests`, `Orders`, `Receipts`, `Invoices` |
-| Approvals | rozhodnutí člověka | karta z PR1, PR5, PR6 | zpět do toku a do Excelu |
-| Copilot Studio | odpovídá na otázky o fakturách a pravidlech | listy Excelu, nahrané soubory s pravidly | odpověď v chatu; na požádání vlastní schvalování do listu `Log` |
+| Web page (`index.html`, `vat.js`) | check of one IČO | ARES (the state register of companies), the file with the list of unreliable VAT payers | the screen only |
+| GitHub Actions (`vat_list.py`) | refreshes the list of unreliable VAT payers | tax administration | `data/unreliable_vat.json` |
+| `supplier.py` | check of an IČO and a bank account from the command line | ARES, tax administration | files `cards/<IČO>.txt` and `.json`, history in `data/supplier.sqlite` |
+| n8n | checks 20 state-owned and large organisations every day | ARES, VAT register | a table in n8n |
+| Make (2 scenarios) | check of a company and an account; a daily query about one company | ARES, VAT register | stays in Make |
+| Power Automate PR0 to PR7 | the purchasing process itself | what a person types in, and the invoice file | one Excel workbook: sheets `Suppliers`, `Requests`, `Orders`, `Receipts`, `Invoices` |
+| Approvals | a person's decision | a card from PR1, PR5, PR6 | back to the flow and to Excel |
+| Copilot Studio | answers questions about invoices and rules | Excel sheets, uploaded files with rules | an answer in the chat; on request, its own approval written to the `Log` sheet |
 
-## 4. Část A: prověrka firmy
+## 4. Part A: company check
 
-### Co zadat
+### What to enter
 
-| Co | Formát | Kde to vzít |
+| What | Format | Where to find it |
 |---|---|---|
-| **IČO** | 8 číslic; kratší číslo doplňte nulami zleva | faktura nebo smlouva dodavatele |
-| **Účet** (jen `supplier.py`, parametr `--account`) | `předčíslí-číslo/kód banky`, `číslo/kód banky` nebo český IBAN | z faktury, kterou se chystáte zaplatit |
+| **IČO** | 8 digits; add zeros on the left to a shorter number | the supplier's invoice or contract |
+| **Account** (`supplier.py` only, option `--account`) | `prefix-number/bank code`, `number/bank code` or a Czech IBAN | the invoice you are about to pay |
 
-DIČ nezadáváte, najde ho ARES.
+You do not enter the DIČ (tax ID); ARES provides it.
 
-### Výsledek: co znamená a komu ho předat
+### Result: what it means and who to hand it to
 
-Pravidla se procházejí shora dolů. **Platí první, které sedí**, takže S2 je silnější než S1, S1 silnější než S3.
+The rules are read from top to bottom. **The first one that applies wins**, so S2 is stronger than S1, and S1 is stronger than S3.
 
-| Pořadí | Když | Výsledek | Co udělat a komu předat |
+| Order | If | Result | What to do and who to hand it to |
 |---|---|---|---|
-| 1 | firma zanikla, nebo má v názvu „v likvidaci“, nebo je její vlastní či skupinové DIČ v seznamu nespolehlivých plátců (platí i starší kopie seznamu) | **S2** stop | zastavit a předat **vedoucímu nákupu** |
-| 2 | ARES IČO nezná nebo neodpověděl; nebo ARES eviduje insolvenční záznam; nebo seznam chybí, je starší než 72 hodin či je neúplný | **S1** nelze dokončit | předat **nákupčímu**; insolvenční záznam ověřit v ISIR |
-| 3 | firma není plátcem DPH a není ani v aktivní skupině DPH (`supplier.py`: také když účet z `--account` není zveřejněný) | **S3** upozornění | předat **nákupčímu** |
-| 4 | nic z výše uvedeného | **S4** žádné varovné znaky | **není to schválení**: o dodavateli rozhodne člověk a před platbou ověří účet |
+| 1 | the company has ceased to exist, or its name contains "v likvidaci" (in liquidation), or its own or group DIČ is on the list of unreliable VAT payers (an older copy of the list also counts) | **S2** stop | stop and hand over to the **head of purchasing** |
+| 2 | ARES does not know the IČO or did not answer; or ARES has an insolvency record; or the list is missing, older than 72 hours or incomplete | **S1** cannot be completed | hand over to the **buyer**; verify the insolvency record in ISIR (the insolvency register) |
+| 3 | the company is not a VAT payer and is not in an active VAT group (`supplier.py`: also when the account given with `--account` is not published) | **S3** flag | hand over to the **buyer** |
+| 4 | none of the above | **S4** no warning signs | **this is not an approval**: a person decides about the supplier and verifies the account before payment |
 
-Členství v aktivní skupině DPH samo o sobě není varování; výsledek jen dostane poznámku.
+Membership in an active VAT group is not a warning by itself; the result only gets a note.
 
-Příklady (stav registrů 27. 12. 2026): ČEZ `45274649` dává S4. Letiště Praha `28244532` dává S4 s poznámkou o skupině DPH. Sberbank CZ `25083325` dává S2, protože je v likvidaci.
+Examples (state of the registers on 27 December 2026): ČEZ `45274649` gives S4. Letiště Praha (Prague Airport) `28244532` gives S4 with a note about the VAT group. Sberbank CZ `25083325` gives S2 because it is in liquidation.
 
-S4 z webové stránky nebo z n8n nikdy neznamená, že byl zkontrolován bankovní účet.
+S4 from the web page or from n8n never means that the bank account has been checked.
 
-### Odkud jsou data a jak často se obnovují
+### Where the data comes from and how often it is refreshed
 
-| Data | Zdroj | Kdy se čtou nebo obnovují |
+| Data | Source | When it is read or refreshed |
 |---|---|---|
-| firma, DIČ, zánik, insolvenční značka | [ARES](https://ares.gov.cz/) | v okamžiku prověrky |
-| seznam nespolehlivých plátců pro web | [služba finanční správy](https://adisrws.mfcr.cz/dpr/axis2/services/rozhraniCRPDPH.rozhraniCRPDPHSOAP) | GitHub Actions jednou denně v 04:17 UTC (05:17 v Praze v zimě) |
-| plátce DPH a zveřejněné účty | [registr DPH](https://adisspr.mfcr.cz/dpr/DphReg) | `supplier.py`, n8n a Make se ptají při každém běhu; zveřejněné účty kontrolují jen `supplier.py` a Make, n8n zjišťuje jen stav plátce DPH |
-| 20 organizací v n8n | ARES a registr DPH | denně v 08:41 (Praha) |
-| jedna firma v Make | ARES | denně ve 12:43 |
+| company, DIČ, end date, insolvency mark | [ARES](https://ares.gov.cz/) | at the moment of the check |
+| list of unreliable VAT payers for the web page | [tax administration service](https://adisrws.mfcr.cz/dpr/axis2/services/rozhraniCRPDPH.rozhraniCRPDPHSOAP) | GitHub Actions once a day at 04:17 UTC (05:17 in Prague in winter) |
+| VAT payer and published accounts | [VAT register](https://adisspr.mfcr.cz/dpr/DphReg) | `supplier.py`, n8n and Make ask on every run; only `supplier.py` and Make check published accounts, n8n only gets the VAT payer status |
+| 20 organisations in n8n | ARES and VAT register | every day at 08:41 (Prague) |
+| one company in Make | ARES | every day at 12:43 |
 
-### Kroky mezi vstupem a výsledkem (webová stránka)
+### Steps between input and result (web page)
 
-1. Zadáte IČO a kliknete **Zkontrolovat**.
-2. Stránka se zeptá ARES na název, datum zániku, DIČ firmy, DIČ skupiny DPH a insolvenční značku.
-3. Stáhne denní seznam nespolehlivých plátců a hledá v něm obě DIČ.
-4. Ukáže první řádek z tabulky pravidel, který sedí.
+1. You enter the IČO and click **Check**.
+2. The page asks ARES for the name, the end date, the company's DIČ, the VAT group DIČ and the insolvency mark.
+3. It downloads the daily list of unreliable VAT payers and looks for both DIČ in it.
+4. It shows the first row of the rules table that applies.
 
-### Jak to spustit sami
+### How to run it yourself
 
-**Web:** otevřete <https://viber-bober.github.io/supplier-check/>, zadejte IČO, klikněte **Zkontrolovat**.
+**Web:** open <https://viber-bober.github.io/supplier-check/>, enter an IČO, click **Check**.
 
-**Program v příkazové řádce** (potřebuje git a Python 3, zkoušeno s 3.10; na Macu aplikace **Terminal**). Příkazy zadávejte po jednom:
+**Command-line program** (needs git and Python 3, tested with 3.10; on a Mac use the **Terminal** app). Enter the commands one at a time:
 
 ```sh
 git clone https://github.com/Viber-Bober/supplier-check.git
@@ -141,87 +141,87 @@ python3 supplier.py check 28244532 --account 801812025/2700
 python3 supplier.py test-icos
 ```
 
-`rules` vypíše pravidla, `check` se zeptá ARES a finanční správy a uloží kartu do složky `cards/`, `test-icos` prověří tři ukázková čísla (poslední, `99999999`, neexistuje). Volba `--ares soubor.json` použije uloženou odpověď ARES.
+`rules` prints the rules, `check` asks ARES and the tax administration and saves a card to the `cards/` folder, `test-icos` checks three sample numbers (the last one, `99999999`, does not exist). The option `--ares file.json` uses a saved ARES answer.
 
-**Denní kontrola v n8n:**
+**Daily check in n8n:**
 
-1. V n8n zvolte Import from file a vyberte `n8n/daily_check.json`.
-2. V bloku **Log to table** vyberte vlastní tabulku se sloupci `checked_at`, `ico`, `company`, `ares_status`, `vat_status`, `rule`.
-3. Jednou stiskněte **Execute**, potom **Publish**.
+1. In n8n choose Import from file and pick `n8n/daily_check.json`.
+2. In the **Log to table** block choose your own table with the columns `checked_at`, `ico`, `company`, `ares_status`, `vat_status`, `rule`.
+3. Press **Execute** once, then **Publish**.
 
-Seznam 20 IČO je v bloku **Firms**.
+The list of 20 IČO is in the **Firms** block.
 
-### Dva scénáře v Make
+### Two scenarios in Make
 
-| Scénář | Spuštění | Vstup | Výstup |
+| Scenario | Start | Input | Output |
 |---|---|---|---|
-| firma a účet | ručně; je vypnutý | IČO a IBAN | S1 až S4, zda je účet zveřejněný (Yes/No), čas kontroly |
-| dotaz do ARES | sám denně ve 12:43 | jedno pevné IČO | nalezeno / nenalezeno / ARES nedostupný |
+| company and account | by hand; it is switched off | IČO and IBAN | S1 to S4, whether the account is published (Yes/No), time of the check |
+| ARES query | by itself every day at 12:43 | one fixed IČO | found / not found / ARES unavailable |
 
-Zkušební běhy prvního scénáře: `47114983` dává S4, `25083325` dává S2, `99999999` dává S1. Výsledky zůstávají v Make, do Excelu se nezapisují.
+Test runs of the first scenario: `47114983` gives S4, `25083325` gives S2, `99999999` gives S1. The results stay in Make and are not written to Excel.
 
-## 5. Část B: nákup od žádanky po platbu
+## 5. Part B: purchasing from request to payment
 
-Toky běží v účtu autora v Power Automate. Spustit je může jen ten, kdo do účtu vidí: **Power Automate → My flows → název toku → Run → vyplnit pole → Run flow**. Výsledek se kontroluje v sešitu Excel.
+The flows run in the author's Power Automate account. Only someone with access to that account can start them: **Power Automate → My flows → flow name → Run → fill in the fields → Run flow**. The result is checked in the Excel workbook.
 
-Názvy polí jsou v tocích anglicky, proto je níže uvádíme přesně.
+The field names in the flows are given exactly as they are.
 
-| Tok | Kdo | Co zadá (pole) | Co se stane | Jak ověřit |
+| Flow | Who | What they enter (fields) | What happens | How to verify |
 |---|---|---|---|---|
-| **PR0** nový dodavatel (**neověřeno: tok ještě nikdy neběžel**) | nákupčí | `Supplier ICO`, `Supplier name`, `VAT ID (DIC)`, `Bank account (IBAN) approved by buyer` | řádek v `Suppliers`; IČO, které už tam je, zastaví tok | nový řádek v `Suppliers` |
-| **PR1** žádanka | zaměstnanec | `What (item or service)`, `Quantity`, `Needed by`, `Purpose`, `Estimate CZK (optional)` | žádanka se stavem `Pending`, karta schválení, potom `Approved` nebo `Rejected`; pole dodavatele ve formuláři není | řádek v `Requests`; číslo žádanky začíná `PR-` |
-| **PR2** objednávka | nákupčí | `RequestID`, `Supplier ICO`, `Unit price CZK without VAT`, `Quantity (empty = as requested)`, `Contract number (optional)` | jen pro schválenou žádanku; IČO dodavatele se zadává poprvé tady; dodavatel musí být v `Suppliers` a nesmí mít `S2` | řádek v `Orders` (číslo začíná `PO-`), žádanka `Ordered` |
-| **PR3** příjem zboží | sklad | `PO number`, `Accepted quantity`, `Delivery note number` | řádek v `Receipts`, objednávka `Received`; víc než objednáno nepřijme. Trvá asi 1 až 2 minuty | řádek v `Receipts` |
-| **PR4** příjem faktury | účetní | `Invoice file (.isdoc)` | řádek v `Invoices` se stavy `NotStarted` a `Unpaid` | viz [kapitola 6](#6-jak-nahrát-fakturu-isdoc) |
-| **PR5** párování | účetní | nic, jen `Run` | zpracuje všechny faktury `NotStarted`; viz [pravidla](#7-pravidla-pro-faktury-a-stavy). Naměřeno od 1 do 7 minut | sloupce `ApprovalStatus`, `PaymentStatus`, `Comment` |
-| **PR6** kontrola před platbou | účetní, těsně před platbou | `InvoiceKey (ICO\|number)` | zapíše `REQUESTED` a čeká na výsledek registrů; `S4` a zveřejněný účet dají `ReadyToPay`, jinak pauza a schválení | `PaymentStatus` |
-| **PR7** označení platby | účetní | `InvoiceKey (ICO\|number)`, `Paid on` | jen pro `ReadyToPay` s dnešní kontrolou: stav `Paid` | `PaymentStatus`, `PaidAt` |
+| **PR0** new supplier (**not verified: the flow has never been run**) | buyer | `Supplier ICO`, `Supplier name`, `VAT ID (DIC)`, `Bank account (IBAN) approved by buyer` | a row in `Suppliers`; an IČO that is already there stops the flow | a new row in `Suppliers` |
+| **PR1** request | employee | `What (item or service)`, `Quantity`, `Needed by`, `Purpose`, `Estimate CZK (optional)` | a request with status `Pending`, an approval card, then `Approved` or `Rejected`; the form has no supplier field | a row in `Requests`; the request number starts with `PR-` |
+| **PR2** order | buyer | `RequestID`, `Supplier ICO`, `Unit price CZK without VAT`, `Quantity (empty = as requested)`, `Contract number (optional)` | only for an approved request; the supplier's IČO is entered here for the first time; the supplier must be in `Suppliers` and must not have `S2` | a row in `Orders` (the number starts with `PO-`), the request becomes `Ordered` |
+| **PR3** goods receipt | warehouse | `PO number`, `Accepted quantity`, `Delivery note number` | a row in `Receipts`, the order becomes `Received`; it does not accept more than was ordered. Takes about 1 to 2 minutes | a row in `Receipts` |
+| **PR4** invoice intake | accountant | `Invoice file (.isdoc)` | a row in `Invoices` with statuses `NotStarted` and `Unpaid` | see [section 6](#6-how-to-upload-an-isdoc-invoice) |
+| **PR5** matching | accountant | nothing, just `Run` | processes all `NotStarted` invoices; see [the rules](#7-invoice-rules-and-statuses). Measured: from 1 to 7 minutes | columns `ApprovalStatus`, `PaymentStatus`, `Comment` |
+| **PR6** check before payment | accountant, right before payment | `InvoiceKey (ICO\|number)` | writes `REQUESTED` and waits for the register result; `S4` and a published account give `ReadyToPay`, otherwise a pause and an approval | `PaymentStatus` |
+| **PR7** mark as paid | accountant | `InvoiceKey (ICO\|number)`, `Paid on` | only for `ReadyToPay` with a check made today: status `Paid` | `PaymentStatus`, `PaidAt` |
 
-`InvoiceKey` je IČO, svislá čára a číslo faktury:
+`InvoiceKey` is the IČO, a vertical bar and the invoice number:
 
 ```text
 00000000|2026-0148
 ```
 
-**Odkud PR2 bere S2:** ze sloupce `CheckRule` na listu `Suppliers`. Žádný tok tam výsledek prověrky nezapisuje (PR0 zapíše jen `REQUESTED`) a Make s Excelem propojen není, takže `S2` tam může zapsat jen člověk. Jiná hodnota, i `REQUESTED` nebo prázdná, objednávku nezastaví.
+**Where PR2 gets S2 from:** from the `CheckRule` column on the `Suppliers` sheet. No flow writes a check result there (PR0 writes only `REQUESTED`), and Make is not connected to Excel, so only a person can put `S2` there. Any other value, including `REQUESTED` or an empty one, does not stop the order.
 
-**PR6 a registry:** výsledek registrů zatím nikdo automaticky nezapisuje (Make není s Excelem propojen). Ve zkouškách se hodnoty vepsaly do řádku faktury ručně: `AccountPublished` (`Yes`), `CheckedAt` (`'2026-12-28 10:15`, pražský čas, s apostrofem, ne starší než spuštění PR6) a jako poslední `CheckRule` (`S4`). Je to náhrada pro zkoušku, ne skutečná kontrola.
+**PR6 and the registers:** for now nothing writes the register result automatically (Make is not connected to Excel). In testing, the values were typed into the invoice row by hand: `AccountPublished` (`Yes`), `CheckedAt` (`'2026-12-28 10:15`, Prague time, with an apostrophe, not older than the start of PR6) and `CheckRule` (`S4`) last. This is a stand-in for testing, not a real check.
 
-**Pořadí PR4 a PR5:** PR5 spusťte, až běh PR4 ukáže `Succeeded`; PR4 ve zkouškách běžel 47 s až 2 min 12 s. Ověřeno: nová faktura i tři faktury za sebou tak vyšly `MATCH-OK`. Když PR5 spustíte, dokud PR4 ještě běží, tuto fakturu bez hlášení vynechá; vezme ji až další spuštění PR5.
+**Order of PR4 and PR5:** start PR5 when the PR4 run shows `Succeeded`; in testing PR4 ran from 47 s to 2 min 12 s. Verified: a new invoice, and three invoices in a row, got `MATCH-OK` this way. If you start PR5 while PR4 is still running, it skips that invoice without any message; only the next PR5 run picks it up.
 
-Řetězec PR1 až PR7 byl projit skutečnými běhy 27. 12. 2026 až do stavu `Paid`; nezávislá zkouška 28. 12. prošla 8 případů se správným výsledkem.
+The chain PR1 to PR7 was walked through with real runs on 27 December 2026 up to the status `Paid`; an independent test on 28 December passed 8 cases with the correct result.
 
-## 6. Jak nahrát fakturu ISDOC
+## 6. How to upload an ISDOC invoice
 
-ISDOC je český XML formát elektronické faktury. Soubor s příponou `.isdoc` se **nahrává tlačítkem v PR4** (nevkládá se do složky ani do chatu asistenta).
+ISDOC is a Czech XML format for electronic invoices. A file with the `.isdoc` extension is **uploaded with a button in PR4** (it is not placed in a folder or dropped into the assistant's chat).
 
-1. Otevřete Power Automate, **My flows**, tok **PR4 - Invoice intake (ISDOC)**.
-2. Nahoře klikněte **Run**.
-3. V panelu **Run flow** vyberte soubor v poli **Invoice file (.isdoc)**.
-4. Klikněte **Run flow**.
-5. Počkejte, až běh PR4 ukáže `Succeeded` (ve zkouškách 47 s až 2 min 12 s). Dřív PR5 nespouštějte.
-6. Otevřete sešit Excel, list **Invoices**: přibude řádek `Unpaid` / `NotStarted`.
-7. Potom spusťte PR5.
+1. Open Power Automate, **My flows**, the flow **PR4 - Invoice intake (ISDOC)**.
+2. Click **Run** at the top.
+3. In the **Run flow** panel choose the file in the **Invoice file (.isdoc)** field.
+4. Click **Run flow**.
+5. Wait until the PR4 run shows `Succeeded` (in testing 47 s to 2 min 12 s). Do not start PR5 earlier.
+6. Open the Excel workbook, sheet **Invoices**: a row `Unpaid` / `NotStarted` appears.
+7. Then start PR5.
 
-Snímek panelu je v [kapitole 11](#power-automate).
+A screenshot of the panel is in [section 11](#power-automate).
 
-### Co musí faktura obsahovat
+### What the invoice must contain
 
-Povinné: IČO dodavatele, číslo faktury a částka k úhradě. Bez nich tok skončí `NEEDS_HUMAN`. Aby faktura prošla párováním, musí mít i číslo existující objednávky.
+Required: the supplier's IČO, the invoice number and the amount to pay. Without them the flow ends with `NEEDS_HUMAN`. To pass matching, the invoice must also carry the number of an existing order.
 
-| Údaj | Prvek v ISDOC |
+| Data | Element in ISDOC |
 |---|---|
-| IČO dodavatele | `AccountingSupplierParty` → `PartyIdentification/ID` |
-| název dodavatele | `AccountingSupplierParty` → `PartyName/Name` |
-| číslo faktury, datum vystavení | `Invoice/ID`, `Invoice/IssueDate` |
-| číslo objednávky | `OrderReferences/OrderReference/ExternalOrderID` |
-| číslo smlouvy | `ContractReferences/ContractReference/ID` |
-| množství, jednotková cena | `InvoiceLine/InvoicedQuantity`, `InvoiceLine/UnitPrice` |
-| částka bez DPH, k úhradě | `LegalMonetaryTotal/TaxExclusiveAmount`, `PayableAmount` |
-| splatnost, účet, variabilní symbol | `PaymentMeans` → `PaymentDueDate`, `IBAN`, `VariableSymbol` |
+| supplier's IČO | `AccountingSupplierParty` → `PartyIdentification/ID` |
+| supplier's name | `AccountingSupplierParty` → `PartyName/Name` |
+| invoice number, issue date | `Invoice/ID`, `Invoice/IssueDate` |
+| order number | `OrderReferences/OrderReference/ExternalOrderID` |
+| contract number | `ContractReferences/ContractReference/ID` |
+| quantity, unit price | `InvoiceLine/InvoicedQuantity`, `InvoiceLine/UnitPrice` |
+| amount without VAT, amount to pay | `LegalMonetaryTotal/TaxExclusiveAmount`, `PayableAmount` |
+| due date, account, variable symbol (payment reference) | `PaymentMeans` → `PaymentDueDate`, `IBAN`, `VariableSymbol` |
 
 <details>
-<summary>Ukázkový zkušební soubor (všechny údaje smyšlené)</summary>
+<summary>Sample test file (all data is made up)</summary>
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>
@@ -236,289 +236,291 @@ Povinné: IČO dodavatele, číslo faktury a částka k úhradě. Bez nich tok s
 </Invoice>
 ```
 
-Před nahráním nahraďte `PO-000000-000000` číslem objednávky z listu `Orders`, která má volné množství, a změňte `ID` i `VariableSymbol`. Stejné IČO a číslo faktury podruhé dají `DUPLICATE`.
+Before uploading, replace `PO-000000-000000` with the number of an order from the `Orders` sheet that still has free quantity, and change `ID` and `VariableSymbol`. The same IČO and invoice number a second time give `DUPLICATE`.
 
 </details>
 
-## 7. Pravidla pro faktury a stavy
+## 7. Invoice rules and statuses
 
-### Při příjmu (PR4), sloupec `CheckStatus`
+### At intake (PR4), column `CheckStatus`
 
-Platí první, které sedí:
+The first one that applies wins:
 
-| Pořadí | Když | Hodnota |
+| Order | If | Value |
 |---|---|---|
-| 1 | faktura má víc než jeden řádek zboží | `Exception` |
-| 2 | dodavatel není v `Suppliers` | `NewSupplier` |
-| 3 | IBAN se shoduje se schváleným | `Known` |
-| 4 | IBAN se liší | `AccountChanged` |
+| 1 | the invoice has more than one item line | `Exception` |
+| 2 | the supplier is not in `Suppliers` | `NewSupplier` |
+| 3 | the IBAN matches the approved one | `Known` |
+| 4 | the IBAN is different | `AccountChanged` |
 
-### Při párování (PR5)
+### At matching (PR5)
 
-1. Objednávka existuje, ale **nic z ní nebylo přijato**: faktura čeká (`OnHold`, poznámka `Waiting for goods receipt`), karta schválení nevzniká. **Komu:** skladu, ať zapíše příjem přes PR3; potom znovu PR5. Faktura zůstává ve stavu `ApprovalStatus` = `NotStarted`, takže ji další spuštění PR5 vezme znovu (ověřeno: po PR3 vyšla `MATCH-OK`).
-2. Jinak se posbírají všechny důvody z tabulky níže. **Žádný důvod:** `NotNeeded`, poznámka `MATCH-OK`, nikdo nic neschvaluje.
-3. **Aspoň jeden důvod:** vznikne **jedna karta v Approvals se všemi důvody najednou** (mezi důvody není pořadí). **Komu:** schvalovateli. `Approve` → `Approved` / `Unpaid`. `Reject` → `Rejected` / `OnHold`, faktura se vrací dodavateli (to dělá člověk, tok nic neposílá).
+1. The order exists but **nothing from it has been received**: the invoice waits (`OnHold`, note `Waiting for goods receipt`), and no approval card is created. **Who acts:** the warehouse records the receipt with PR3; then run PR5 again. The invoice stays in `ApprovalStatus` = `NotStarted`, so the next PR5 run takes it again (verified: after PR3 it came out `MATCH-OK`).
+2. Otherwise all reasons from the table below are collected. **No reason:** `NotNeeded`, note `MATCH-OK`, nobody approves anything.
+3. **At least one reason:** **one card in Approvals with all the reasons at once** is created (the reasons have no order). **Who acts:** the approver. `Approve` → `Approved` / `Unpaid`. `Reject` → `Rejected` / `OnHold`, the invoice goes back to the supplier (a person does that, the flow sends nothing).
 
-| Kód | Podmínka |
+| Code | Condition |
 |---|---|
-| `NO-ORDER` | číslo objednávky z faktury není v `Orders` |
-| `WRONG-SUPPLIER` | objednávka byla u jiného dodavatele (jiné IČO) |
-| `WRONG-CONTRACT` | smlouva na faktuře se liší od smlouvy v objednávce, nebo patří jinému dodavateli |
-| `PRICE-DIFF` | jednotková cena se liší od objednávky |
-| `QTY-OVER-ORDER` | tato faktura spolu s dřívějšími přesahuje objednané množství |
-| `QTY-OVER-RECEIVED` | tato faktura spolu s dřívějšími přesahuje přijaté množství |
-| `NewSupplier` | dodavatel není v `Suppliers` |
-| `AccountChanged` | účet na faktuře se liší od účtu v `Suppliers` |
-| `Exception` | faktura má víc než jeden řádek zboží; musí ji zkontrolovat člověk |
+| `NO-ORDER` | the order number from the invoice is not in `Orders` |
+| `WRONG-SUPPLIER` | the order was placed with a different supplier (different IČO) |
+| `WRONG-CONTRACT` | the contract on the invoice differs from the contract in the order, or belongs to another supplier |
+| `PRICE-DIFF` | the unit price differs from the order |
+| `QTY-OVER-ORDER` | this invoice together with earlier ones exceeds the ordered quantity |
+| `QTY-OVER-RECEIVED` | this invoice together with earlier ones exceeds the received quantity |
+| `NewSupplier` | the supplier is not in `Suppliers` |
+| `AccountChanged` | the account on the invoice differs from the account in `Suppliers` |
+| `Exception` | the invoice has more than one item line; a person must check it |
 
-### Před platbou (PR6)
+### Before payment (PR6)
 
-`ReadyToPay` vznikne jen při `CheckRule = S4` **a** `AccountPublished = Yes`. Jinak `OnHold`, poznámka `PAUSED: registry ...` a karta `Payment paused` pro schvalovatele: `Approve` = fakturu ponechat, vyřešit s dodavatelem a zkontrolovat znovu; `Reject` = vrátit fakturu.
+`ReadyToPay` is set only when `CheckRule = S4` **and** `AccountPublished = Yes`. Otherwise `OnHold`, note `PAUSED: registry ...` and a `Payment paused` card for the approver: `Approve` = keep the invoice, sort it out with the supplier and check again; `Reject` = return the invoice.
 
-V tomto kroku znamenají kódy: S1 žádná spolehlivá odpověď ARES či registru DPH nebo aktivní insolvenční záznam; S2 firma zanikla, je v likvidaci nebo je nespolehlivý plátce; S3 firma není v registru DPH; S4 bez varování.
+In this step the codes mean: S1 no reliable answer from ARES or the VAT register, or an active insolvency record; S2 the company has ceased to exist, is in liquidation or is an unreliable VAT payer; S3 the company is not in the VAT register; S4 no warnings.
 
-### Stavy
+### Statuses
 
-| Sloupec | Hodnoty |
+| Column | Values |
 |---|---|
-| `ApprovalStatus` | `NotStarted` (ještě nespárováno), `NotNeeded` (sedí), `Pending` (čeká na člověka), `Approved`, `Rejected` |
-| `PaymentStatus` | `Unpaid`, `OnHold` (stojí), `ReadyToPay` (lze zaplatit dnes), `Paid` |
+| `ApprovalStatus` | `NotStarted` (not matched yet), `NotNeeded` (matches), `Pending` (waiting for a person), `Approved`, `Rejected` |
+| `PaymentStatus` | `Unpaid`, `OnHold` (stopped), `ReadyToPay` (can be paid today), `Paid` |
 
-**Schváleno neznamená zaplaceno.** `Paid` je jen stav v Excelu.
+**Approved does not mean paid.** `Paid` is only a status in Excel.
 
-## 8. Asistent v Copilot Studiu
+## 8. Assistant in Copilot Studio
 
-**Procurement Check Assistant** je asistent (agent) v Copilot Studiu. Čte listy `Invoices`, `Orders`, `Receipts`, `Suppliers`, `Requests` a nahrané soubory s pravidly, smlouvami a kartami dodavatelů. Vysvětlí, proč faktura stojí a kdo je na řadě. **Neschvaluje, neplatí a stavy nemění.** Na požádání pošle fakturu napsanou do chatu ke schválení vlastním workflow a zapíše ji do listu `Log` (ne do `Invoices`).
+**Procurement Check Assistant** is an assistant (agent) in Copilot Studio. It reads the sheets `Invoices`, `Orders`, `Receipts`, `Suppliers`, `Requests` and uploaded files with rules, contracts and supplier cards. It explains why an invoice is stuck and whose turn it is. **It does not approve, does not pay and does not change statuses.** On request it sends an invoice typed into the chat for approval with its own workflow and writes it to the `Log` sheet (not to `Invoices`).
 
-Jak použít (jen v účtu autora): Copilot Studio → agent → záložka **Preview** → nový chat → otázka anglicky nebo rusky, například:
+How to use it (only in the author's account): Copilot Studio → the agent → **Preview** tab → new chat → a question in English or Russian, for example:
 
 ```text
 Why is invoice 2026-0172 in discrepancy, and who has to do what now?
 ```
 
-Očekávaná odpověď: `PRICE-DIFF`, cena 45 místo 42, stavy `Rejected` / `OnHold`. Zkoušeno 28. 12. a porovnáno s Excelem.
+Expected answer: `PRICE-DIFF`, price 45 instead of 42, statuses `Rejected` / `OnHold`. Tested on 28 December and compared with Excel.
 
-Agent není publikován. Jedna otázka spotřebuje zhruba 21 až 39 kreditů (účtovací jednotky Copilot Studia).
+The agent is not published. One question uses about 21 to 39 credits (Copilot Studio billing units).
 
-## 9. Když něco nejde
+## 9. When something does not work
 
-### Prověrka firmy
+### Company check
 
-| Co vidíte | Co udělat |
+| What you see | What to do |
 |---|---|
-| „IČO má 8 číslic“ | zadejte 8 číslic, doplňte nuly zleva |
-| „ARES neodpověděl“ | zkuste za pár minut; do té doby firma není zkontrolovaná |
-| „seznam se nepodařilo stáhnout“ | zkuste za pár minut; pokud trvá, ověřte DIČ v [registru DPH](https://adisspr.mfcr.cz/dpr/DphReg) |
-| „seznam je zastaralý“ | ověřte DIČ v registru DPH a spusťte **Refresh VAT list** v GitHub Actions (správce repozitáře) |
-| `ICO must be 8 digits`, `account format: ...` | opravte zadanou hodnotu |
-| v kartě `VAT register: not checked (...)` | finanční správa neodpověděla; spusťte později |
+| "IČO has 8 digits" | enter 8 digits, add zeros on the left |
+| "ARES did not answer" | try again in a few minutes; until then the company is not checked |
+| "the list could not be downloaded" | try again in a few minutes; if it lasts, verify the DIČ in the [VAT register](https://adisspr.mfcr.cz/dpr/DphReg) |
+| "the list is out of date" | verify the DIČ in the VAT register and run **Refresh VAT list** in GitHub Actions (repository maintainer) |
+| `ICO must be 8 digits`, `account format: ...` | correct the value you entered |
+| `VAT register: not checked (...)` in the card | the tax administration did not answer; run it later |
 
-### Nákupní toky (chybový kód v detailu běhu)
+### Purchasing flows (error code in the run details)
 
-| Kód | Tok | Co znamená a co udělat |
+| Code | Flow | What it means and what to do |
 |---|---|---|
-| `EXISTS` | PR0 | IČO už v `Suppliers` je; nic se nepřidalo |
-| `NOT_APPROVED` | PR2 | žádanka není schválená |
-| `NEW_SUPPLIER` | PR2 | dodavatel není v `Suppliers`; nejdřív ho založit |
-| `SUPPLIER_STOP` | PR2 | v `Suppliers` je zapsáno `S2`; zeptat se vedoucího nákupu |
-| `BAD_QUANTITY` | PR3 | množství musí být větší než 0 |
-| `OVER_ORDER` | PR3 | dohromady by bylo přijato víc, než je objednáno; nic se nezapsalo |
-| `NEEDS_HUMAN` | PR4 | soubor není `.isdoc` nebo chybí IČO, číslo či částka; zapsat ručně |
-| `DUPLICATE` | PR4 | tato faktura už v `Invoices` je; nic se nepřidalo |
-| `LOOKUP_FAILED` | PR4 | duplicitu nešlo ověřit; spustit znovu |
-| `NOT_ALLOWED` | PR6 | faktura je zaplacená, ještě nespárovaná nebo zamítnutá |
-| `NOT_READY` | PR7 | faktura není `ReadyToPay` nebo kontrola není dnešní; nejdřív PR6 |
+| `EXISTS` | PR0 | the IČO is already in `Suppliers`; nothing was added |
+| `NOT_APPROVED` | PR2 | the request is not approved |
+| `NEW_SUPPLIER` | PR2 | the supplier is not in `Suppliers`; add the supplier first |
+| `SUPPLIER_STOP` | PR2 | `S2` is written in `Suppliers`; ask the head of purchasing |
+| `BAD_QUANTITY` | PR3 | the quantity must be greater than 0 |
+| `OVER_ORDER` | PR3 | in total more would be received than was ordered; nothing was written |
+| `NEEDS_HUMAN` | PR4 | the file is not `.isdoc`, or the IČO, number or amount is missing; enter it by hand |
+| `DUPLICATE` | PR4 | this invoice is already in `Invoices`; nothing was added |
+| `LOOKUP_FAILED` | PR4 | the duplicate check could not be done; run it again |
+| `NOT_ALLOWED` | PR6 | the invoice is paid, not matched yet or rejected |
+| `NOT_READY` | PR7 | the invoice is not `ReadyToPay` or the check is not from today; run PR6 first |
 
-Když další běh PR3 nebo PR5 stojí ve stavu `Waiting`, čeká na předchozí. U PR5 nejdřív odpovězte na otevřenou kartu v Approvals a tlačítko `Run` nemačkejte podruhé.
+When the next PR3 or PR5 run stays in `Waiting`, it is waiting for the previous one. For PR5, first answer the open card in Approvals and do not press `Run` a second time.
 
-## 10. Co systém nedělá, co není propojeno a co není ověřeno
+## 10. What the system does not do, what is not connected and what is not verified
 
-**Nedělá**
+**Does not do**
 
-- Neschvaluje dodavatele a neposílá peníze; banka není připojena.
-- Nečte insolvenční rejstřík (vidí jen značku v ARES), sankční seznamy EU a ČR, vlastníky, soudy ani zprávy.
-- Webová stránka a n8n nekontrolují bankovní účet.
-- Smlouvu porovnává jen podle toho, **komu patří** (a zda se shoduje s objednávkou). Cenu, předmět, platnost ani finanční strop smlouvy nekontroluje.
-- Nevybírá schvalovatele podle částky a nehlídá splatnost. Všechna schvalování jdou na jeden účet.
-- Fakturu ve formátu PDF nezpracuje.
-- Prověřovat má jen právnické osoby.
+- It does not approve suppliers and does not send money; no bank is connected.
+- It does not read the insolvency register (it only sees the mark in ARES), EU and Czech sanctions lists, owners, courts or news.
+- The web page and n8n do not check the bank account.
+- It compares a contract only by **whom it belongs to** (and whether it matches the order). It does not check the contract's price, subject, validity or financial limit.
+- It does not choose approvers by amount and does not watch due dates. All approvals go to one account.
+- It does not process invoices in PDF format.
+- It should be used to check legal entities only.
 
-**Není propojeno**
+**Not connected**
 
-- Make s Excelem: PR6 čeká na výsledek, který nikdo automaticky nezapíše.
-- Prověrka firmy (část A) s nákupem (část B).
-- PR4 se spouští tlačítkem; sledování složky se soubory nastaveno není.
+- Make with Excel: PR6 waits for a result that nothing writes automatically.
+- The company check (part A) with purchasing (part B).
+- PR4 is started with a button; no folder watching for files is set up.
 
-**Omezení**
+**Limits**
 
-- Otevřená karta schválení z PR5 zdrží ostatní faktury i další běh.
-- Excel vrací čerstvě zapsané řádky se zpožděním.
-- `QTY-OVER-ORDER` není tvrdý zákaz: schvalovatel může dát Approve.
-- Seznam vlastníků smluv je pevně zapsaný v PR5; novou smlouvu je třeba doplnit ručně.
+- An open approval card from PR5 holds up other invoices and the next run.
+- Excel returns freshly written rows with a delay.
+- `QTY-OVER-ORDER` is not a hard block: the approver can click Approve.
+- The list of contract owners is hard-coded in PR5; a new contract has to be added by hand.
 
-**Neověřeno**
+**Not verified**
 
-- PR0 (založení nového dodavatele): tok ještě nikdy neběžel; má povinné pole bankovního účtu.
-- Make v nákupním řetězci: hodnoty `S4` / `Yes` ve zkouškách byly vepsány ručně.
-- Dvě nahrání stejné faktury rychle po sobě nebo současně: mohou projít obě.
-- Otázky na karty dodavatelů u asistenta nebyly nezávisle zkoušeny.
+- PR0 (adding a new supplier): the flow has never been run; it has a required bank account field.
+- Make in the purchasing chain: the values `S4` / `Yes` were typed in by hand during testing.
+- Two uploads of the same invoice shortly after each other or at the same time: both may get through.
+- Questions about the supplier cards in the assistant were not tested independently.
 
-## 11. Nastavení v jednotlivých systémech (snímky)
+## 11. Settings in each system (screenshots)
 
-Pod každým snímkem je napsáno, co je nastaveno a jak se to používá. Nákupní toky, asistent, n8n a Make jsou v účtech autora; bez přístupu je lze jen prohlédnout zde.
+Under each screenshot you can read what is set up and how it is used. The purchasing flows, the assistant, n8n and Make are in the author's accounts; without access they can only be viewed here.
 
 - [Power Automate](#power-automate)
 - [Copilot Studio](#copilot-studio)
 - [n8n](#n8n)
 - [Make](#make)
-- [Webová stránka](#webová-stránka)
+- [Web page](#web-page)
 
 ### Power Automate
 
-**Seznam toků**
+**List of flows**
 
-![Seznam toků v Power Automate: PR0 až PR7 zapnuté, dva starší toky vypnuté, dole Procurement approval (agent)](docs/img/pa_seznam_flow.png)
+![List of flows in Power Automate: PR0 to PR7 switched on, two older flows switched off, Procurement approval (agent) at the bottom](docs/img/pa_seznam_flow.png)
 
-**Nastaveno:** toky PR0 až PR7 jsou zapnuté (sloupec `Enabled`) a typu `Instant`, spouštějí se tedy tlačítkem. `Procurement exception approval` a `Make inbox to approval` jsou vypnuté starší toky. `Procurement approval (agent)` je schvalovací workflow asistenta.
+**Set up:** flows PR0 to PR7 are switched on (column `Enabled`) and of type `Instant`, so they are started with a button. `Procurement exception approval` and `Make inbox to approval` are older flows that are switched off. `Procurement approval (agent)` is the assistant's approval workflow.
 
-**Jak používat:** **My flows** → název toku → **Run**.
+**How to use:** **My flows** → flow name → **Run**.
 
-**PR4: panel Run flow**
+**PR4: the Run flow panel**
 
-![Panel Run flow toku PR4 s polem Invoice file (.isdoc), tlačítkem Import a tlačítkem Run flow](docs/img/pa_pr4_run_flow.png)
+![Run flow panel of PR4 with the Invoice file (.isdoc) field, the Import button and the Run flow button](docs/img/pa_pr4_run_flow.png)
 
-**Nastaveno:** jediný vstup je soubor `.isdoc`; tok používá připojení Excel Online (Business).
+**Set up:** the only input is an `.isdoc` file; the flow uses the Excel Online (Business) connection.
 
-**Jak používat:** **Import** → vybrat soubor → **Run flow** (podrobně [kapitola 6](#6-jak-nahrát-fakturu-isdoc)).
+**How to use:** **Import** → choose the file → **Run flow** (details in [section 6](#6-how-to-upload-an-isdoc-invoice)).
 
-**PR4: historie běhů**
+**PR4: run history**
 
-![Historie běhů toku PR4: sloupce Start, Duration a Status, u všech běhů Succeeded](docs/img/pa_pr4_historie.png)
+![PR4 run history: columns Start, Duration and Status, all runs Succeeded](docs/img/pa_pr4_historie.png)
 
-**Co je vidět:** na stránce toku v části **28-day run history** je čas spuštění, délka a stav běhu (zkušební běhy z 28. 12.). Delší běhy na snímku (25 až 48 s) patří verzi s čekáním na konci, kratší (4 až 5 s) verzi před ní. Při pozdějším ověření trval běh PR4 47 s až 2 min 12 s.
+**What you see:** the **28-day run history** part of the flow page shows the start time, duration and status of each run (test runs from 28 December). The longer runs in the screenshot (25 to 48 s) belong to the version with the wait at the end, the shorter ones (4 to 5 s) to the version before it. In a later verification a PR4 run took 47 s to 2 min 12 s.
 
-**Jak používat:** po **Run flow** zkontrolujte nový řádek; kliknutím na čas se otevře detail běhu.
+**How to use:** after **Run flow** check the new row; click the time to open the run details.
 
 ### Copilot Studio
 
-**Pokyny asistenta**
+**Assistant instructions**
 
-![Část pokynů asistenta: odkud bere pravidla a data a jak vysvětlit fakturu](docs/img/copilot_nakup_pokyny.png)
+![Part of the assistant's instructions: where it takes rules and data from and how to explain an invoice](docs/img/copilot_nakup_pokyny.png)
 
-**Nastaveno:** pravidla bere ze souborů se znalostmi, údaje o konkrétní faktuře vždy čte z tabulek Excelu.
+**Set up:** it takes the rules from the knowledge files and always reads data about a specific invoice from the Excel tables.
 
-**Jak používat:** pokyny se upravují v záložce **Build**, pole **Instructions**.
+**How to use:** the instructions are edited on the **Build** tab, field **Instructions**.
 
-**Nástroje**
+**Tools**
 
-![Nástroje asistenta: List rows present in a table a Procurement approval (agent); model Auto](docs/img/copilot_nakup_nastroje.png)
+![Assistant tools: List rows present in a table and Procurement approval (agent); model Auto](docs/img/copilot_nakup_nastroje.png)
 
-**Nastaveno:** čtení řádků z Excelu a schvalovací workflow.
+**Set up:** reading rows from Excel and the approval workflow.
 
-**Jak používat:** nic se nemačká; asistent volá nástroje sám podle otázky.
+**How to use:** there is nothing to press; the assistant calls the tools itself depending on the question.
 
-**Soubory se znalostmi**
+**Knowledge files**
 
-![Seznam devíti souborů se znalostmi: kódy, proces, pravidla a karty dodavatelů](docs/img/copilot_nakup_znalosti.png)
+![List of nine knowledge files: codes, process, rules and supplier cards](docs/img/copilot_nakup_znalosti.png)
 
-**Nastaveno:** 9 souborů: kódy a stavy, popis procesu, pravidla a smlouvy, pravidla rizika a karty dodavatelů.
+**Set up:** 9 files: codes and statuses, the process description, rules and contracts, risk rules and supplier cards.
 
-**Jak používat:** soubory se přidávají v **Build**, část **Knowledge**.
+**How to use:** files are added under **Build**, section **Knowledge**.
 
-**Workflow pro schválení**
+**Approval workflow**
 
-![Detail workflow Procurement approval (agent): popis pro AI a vstupy supplier a amount_czk](docs/img/copilot_nakup_workflow.png)
+![Detail of the Procurement approval (agent) workflow: description for the AI and the inputs supplier and amount_czk](docs/img/copilot_nakup_workflow.png)
 
-**Nastaveno:** popis říká, kdy ho použít: jen po výsledku `EXCEPTION`, když o to uživatel požádá. Vstupy (na snímku `supplier` a `amount_czk`) vyplní AI.
+**Set up:** the description says when to use it: only after the result `EXCEPTION`, when the user asks. The inputs (`supplier` and `amount_czk` in the screenshot) are filled in by the AI.
 
-**Jak používat:** v **Preview** napište fakturu do chatu a po výsledku `EXCEPTION` požádejte o odeslání ke schválení.
+**How to use:** in **Preview** type an invoice into the chat and, after the result `EXCEPTION`, ask to send it for approval.
 
 ### n8n
 
-![Běh workflow v n8n: osm bloků od rozvrhu 08:41 po zápis do tabulky, dole výstup s IČO, názvem firmy a pravidlem](docs/img/n8n_denni_kontrola.png)
+![A workflow run in n8n: eight blocks from the 08:41 schedule to writing into a table, below the output with IČO, company name and rule](docs/img/n8n_denni_kontrola.png)
 
-**Nastaveno:** `Every day 08:41` → `Firms` (20 IČO) → `ARES` → `Classify ARES` → `VAT request` → `VAT register` → `Rules S1-S4` → `Log to table`.
+**Set up:** `Every day 08:41` → `Firms` (20 IČO) → `ARES` → `Classify ARES` → `VAT request` → `VAT register` → `Rules S1-S4` → `Log to table`. The company names in the output are Czech official names.
 
-**Jak používat:** běží sám, pokud n8n na počítači běží; ručně tlačítkem **Execute**. Na snímku je běh z 27. 12. 2026.
+**How to use:** it runs by itself while n8n is running on the computer; by hand with the **Execute** button. The screenshot shows the run from 27 December 2026.
 
 ### Make
 
-**Firma a účet**
+**Company and account**
 
-![Scénář Make s pěti bloky: nastavení vstupů, dotaz GET do ARES, dotaz POST do registru DPH a dvě vyhodnocení](docs/img/make_firma_a_ucet.png)
+![Make scenario with five blocks: setting the inputs, a GET query to ARES, a POST query to the VAT register and two evaluations](docs/img/make_firma_a_ucet.png)
 
-**Nastaveno:** vstupy → ARES → registr DPH → vyhodnocení (S1 až S4 a zveřejnění účtu). Scénář je vypnutý.
+**Set up:** inputs → ARES → VAT register → evaluation (S1 to S4 and whether the account is published). The scenario is switched off.
 
-**Jak používat:** **Run once**; IČO a IBAN se nastavují v prvním bloku; hodnoty ukáže bublina u posledního bloku. Do Excelu se nic nezapisuje.
+**How to use:** **Run once**; IČO and IBAN are set in the first block; the bubble of the last block shows the values. Nothing is written to Excel.
 
-**Denní dotaz do ARES**
+**Daily ARES query**
 
-![Scénář Make s bloky vstup IČO, dotaz do ARES, rozdělení na nalezeno a nenalezeno a větev pro nedostupný ARES; nahoře rozvrh Daily at 12:43 a přepínač Active](docs/img/make_denni_kontrola.jpg)
+![Make scenario with blocks for the IČO input, the ARES query, a split into found and not found and a branch for ARES being unavailable; at the top the Daily at 12:43 schedule and the Active switch](docs/img/make_denni_kontrola.jpg)
 
-**Nastaveno:** rozvrh `Daily at 12:43`, přepínač `Active`. Bloky: vstup IČO → dotaz do ARES → rozcestník „Found“ / „Not found“; chyba dotazu jde do zvláštní větve.
+**Set up:** schedule `Daily at 12:43`, switch `Active`. Blocks: IČO input → ARES query → router "Found" / "Not found"; a query error goes to a separate branch.
 
-**Jak používat:** nic, běží sám. Ručně tlačítkem **Run once**; firma se mění v prvním bloku.
+**How to use:** nothing, it runs by itself. By hand with **Run once**; the company is changed in the first block.
 
-![Výstup bloku po ručním běhu: result FOUND, name ČEZ, a. s. a tři příznaky s hodnotou NO](docs/img/make_vysledek_behu.jpg)
+![Block output after a manual run: result FOUND, name ČEZ, a. s. and three flags with the value NO](docs/img/make_vysledek_behu.jpg)
 
-**Co je vidět:** po běhu se klikne na bublinu s číslem u bloku a ukážou se hodnoty: nalezeno, název a příznaky „mladá firma“, „likvidace“, „není plátce DPH“.
+**What you see:** after a run, clicking the bubble with the number next to a block shows the values: found, the name and the flags "young company", "liquidation", "not a VAT payer". The dates in this screenshot are in Czech ("prosince" means December).
 
-**Jak používat:** historie běhů je v záložce **History**.
+**How to use:** the run history is on the **History** tab.
 
-### Webová stránka
+### Web page
 
-![Stránka Kontrola dodavatele po zadání IČO 45274649: výsledek S4, název firmy a ověřené údaje; vpravo pravidla](docs/img/web_kontrola.png)
+![The check page after entering IČO 45274649: result S4, company name and checked data; the rules on the right](docs/img/web_kontrola.png)
 
-**Nastaveno:** veřejná stránka na GitHub Pages; seznam nespolehlivých plátců obnovuje GitHub Actions.
+**What you see:** the result for ČEZ (IČO `45274649`) from real register answers, taken on 28 December 2026 (the list of unreliable VAT payers is dated 27 December): S4, what was checked, and on the right the rules. The company name stays in Czech, as registered ("a. s." means joint-stock company). S4 is not an approval.
 
-**Jak používat:** zadejte IČO → **Zkontrolovat**. Výsledek není schválení dodavatele.
+**Set up:** a public page on GitHub Pages; GitHub Actions refreshes the list of unreliable VAT payers.
 
-### Snímky, které budou doplněny
+**How to use:** enter an IČO → **Check**. The result is not an approval of the supplier.
 
-| Snímek | Co na něm bude | Jak tu část používat |
+### Screenshots still to be added
+
+| Screenshot | What it will show | How that part is used |
 |---|---|---|
-| Excel: list `Invoices` | řádek faktury se stavy a poznámkou | zde se čte výsledek PR4 až PR7 |
-| Approvals: karta výjimky | důvody, objednávka, příjem, faktura, tlačítka | **Approve** nebo **Reject** a komentář |
+| Excel: `Invoices` sheet | an invoice row with statuses and a note | this is where the result of PR4 to PR7 is read |
+| Approvals: exception card | reasons, order, receipt, invoice, buttons | **Approve** or **Reject** and a comment |
 
-## 12. Slovníček
+## 12. Glossary
 
-| Pojem | Význam |
+| Term | Meaning |
 |---|---|
-| IČO | identifikační číslo firmy, 8 číslic |
-| DIČ | daňové identifikační číslo: CZ a číslice |
-| DPH | daň z přidané hodnoty |
-| Skupina DPH | několik firem, které platí DPH pod jedním DIČ (začíná CZ699) |
-| Nespolehlivý plátce | plátce DPH, kterého finanční správa zveřejnila v seznamu nespolehlivých |
-| ARES | státní registr ekonomických subjektů (Ministerstvo financí) |
-| ISIR | insolvenční rejstřík |
-| S1, S2, S3, S4 | názvy čtyř výsledků prověrky; nejsou to známky |
-| ISDOC, XML | český formát elektronické faktury; XML je textový zápis dat se značkami |
-| IBAN | mezinárodní tvar čísla účtu |
-| Variabilní symbol | číslo, podle kterého se platba přiřadí k faktuře |
-| PO | číslo objednávky (purchase order), začíná `PO-` |
-| PR0 až PR7 | označení toků nákupu v pořadí kroků. `PR-...` je zároveň číslo žádanky |
-| Párování tří dokladů | porovnání objednávky, příjmu zboží a faktury |
-| `MATCH-OK` | objednávka, příjem a faktura sedí |
-| Tok, workflow, scénář | řetězec automatických kroků (Power Automate, Copilot Studio, n8n, Make) |
-| Power Automate | služba Microsoftu pro automatické toky kroků |
-| Approvals | schvalovací karty Microsoftu (Approve / Reject) |
-| Copilot Studio, agent | nástroj Microsoftu pro asistenty s chatem; agent je jeden takový asistent |
-| Preview | zkušební chat v Copilot Studiu před publikováním |
-| n8n, Make | nástroje, kde se postup skládá z bloků a spouští ručně nebo podle rozvrhu |
-| GitHub Actions | služba GitHubu, která podle rozvrhu spouští skript |
-| SOAP, JSON, SQLite | formáty odpovědí registrů (SOAP, JSON) a databáze v jednom souboru (SQLite) |
-| Terminal | okno pro psaní příkazů na Macu |
+| IČO | company identification number, 8 digits |
+| DIČ | tax identification number: CZ and digits |
+| DPH | value added tax (VAT) |
+| VAT group | several companies that pay VAT under one DIČ (starts with CZ699) |
+| Unreliable VAT payer | a VAT payer that the tax administration has published on its list of unreliable payers |
+| ARES | the state register of economic subjects (Ministry of Finance) |
+| ISIR | insolvency register |
+| S1, S2, S3, S4 | names of the four check results; they are not grades |
+| ISDOC, XML | Czech format of electronic invoices; XML is a text record of data with tags |
+| IBAN | international form of an account number |
+| Variable symbol | a number used to match a payment to an invoice |
+| PO | purchase order number, starts with `PO-` |
+| PR0 to PR7 | names of the purchasing flows in the order of the steps. `PR-...` is also the request number |
+| Three-way matching | comparison of the order, the goods receipt and the invoice |
+| `MATCH-OK` | order, receipt and invoice match |
+| Flow, workflow, scenario | a chain of automatic steps (Power Automate, Copilot Studio, n8n, Make) |
+| Power Automate | Microsoft service for automatic flows of steps |
+| Approvals | Microsoft approval cards (Approve / Reject) |
+| Copilot Studio, agent | Microsoft tool for chat assistants; an agent is one such assistant |
+| Preview | test chat in Copilot Studio before publishing |
+| n8n, Make | tools where a procedure is built from blocks and started by hand or on a schedule |
+| GitHub Actions | GitHub service that runs a script on a schedule |
+| SOAP, JSON, SQLite | formats of register answers (SOAP, JSON) and a database in one file (SQLite) |
+| Terminal | the window for typing commands on a Mac |
 
-## 13. Soubory a testy
+## 13. Files and tests
 
-| Soubor | K čemu |
+| File | Purpose |
 |---|---|
-| `index.html`, `vat.js` | webová stránka |
-| `supplier.py` | program v příkazové řádce |
-| `vat_list.py`, `.github/workflows/vat-list.yml` | denní stažení seznamu nespolehlivých plátců |
-| `data/unreliable_vat.json` | stažený seznam |
-| `n8n/daily_check.json` | denní kontrola 20 státních a velkých organizací |
-| `tests/` | zkoušky pravidel na smyšlených datech, bez internetu |
+| `index.html`, `vat.js` | web page |
+| `supplier.py` | command-line program |
+| `vat_list.py`, `.github/workflows/vat-list.yml` | daily download of the list of unreliable VAT payers |
+| `data/unreliable_vat.json` | the downloaded list |
+| `n8n/daily_check.json` | daily check of 20 state-owned and large organisations |
+| `tests/` | rule tests on made-up data, without the internet |
 
 ```sh
 python3 -m unittest discover -s tests
@@ -528,8 +530,8 @@ python3 -m unittest discover -s tests
 cat vat.js tests/vat.js | node
 ```
 
-28. 12. 2026 na kopii repozitáře: `Ran 22 tests`, `OK` a `list cases passed`.
+On 28 December 2026, on a copy of the repository: `Ran 22 tests`, `OK` and `list cases passed`.
 
 ---
 
-Autor: Yaroslav Mykolaienko. Vytvořeno s AI agenty pro psaní kódu.
+Author: Yaroslav Mykolaienko. Built with AI coding agents.

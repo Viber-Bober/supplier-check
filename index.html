@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="cs">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://ares.gov.cz https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Kontrola dodavatele</title>
+<title>Supplier check</title>
 <style>
 :root{color-scheme:light dark;--paper:#f3f5f7;--card:#fff;--ink:#16212c;--mute:#566470;--line:#d9e0e6;--accent:#1d5aa6;--on-accent:#fff;
 --stop:#b42318;--stop-bg:#fdecea;--stop-bar:#b42318;--warn:#8a5300;--warn-bg:#fff1d6;--warn-bar:#d18b00;--ok:#17703f;--ok-bg:#e5f4ea;--ok-bar:#17703f}
@@ -80,97 +80,97 @@ main{max-width:72rem;padding-top:2.5rem}
 <main>
 <div class="top">
 <div>
-<h1>Kontrola dodavatele</h1>
-<p class="lead">Před objednávkou nebo platbou.</p>
-<p class="mute small">Pro nákupčího (člověka, který dodavatele vybírá a objednává).</p>
+<h1>Supplier check</h1>
+<p class="lead">Before an order or a payment.</p>
+<p class="mute small">For the buyer (the person who chooses suppliers and orders from them).</p>
 
 <form id="form" novalidate>
-  <label for="ico">IČO (8 číslic)</label>
+  <label for="ico">IČO (company ID, 8 digits)</label>
   <div class="entry">
-    <input id="ico" name="ico" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="např. 45274649">
-    <button id="go" type="submit">Zkontrolovat</button>
+    <input id="ico" name="ico" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="e.g. 45274649">
+    <button id="go" type="submit">Check</button>
   </div>
-  <p class="mute small">IČO je 8místné číslo firmy: najdete ho na faktuře nebo smlouvě dodavatele. Kratší číslo doplňte nulami zleva.</p>
+  <p class="mute small">IČO is the 8-digit number of a Czech company: you find it on the supplier's invoice or contract. Add zeros on the left to a shorter number.</p>
 </form>
 
 <section id="result" aria-live="polite"></section>
 </div>
 
 <div>
-<h2>Pravidla: jak vznikne výsledek</h2>
-<div class="rule S2" data-rule="S2"><span class="hit">Platí pro tuto firmu</span><h3>S2 stop</h3>
-  <p>Firma zanikla, nebo má v názvu "v likvidaci" (firma se ruší), nebo je její vlastní či skupinové DIČ v seznamu nespolehlivých plátců (platí i starší kopie seznamu).</p>
-  <p class="do">Zastavit a předat vedoucímu nákupu.</p></div>
-<div class="rule S1" data-rule="S1"><span class="hit">Platí pro tuto firmu</span><h3>S1 nelze dokončit</h3>
-  <p>ARES IČO nezná nebo neodpověděl; nebo ARES eviduje insolvenční záznam; nebo seznam chybí, je starší než 72 hodin či je neúplný, takže DIČ nelze ověřit.</p>
-  <p class="do">Předat nákupčímu. Insolvenční záznam ověřit v ISIR.</p></div>
-<div class="rule S3" data-rule="S3"><span class="hit">Platí pro tuto firmu</span><h3>S3 upozornění</h3>
-  <p>Firma není plátcem DPH (ARES neuvádí DIČ nebo registraci k DPH) a není ani v aktivní skupině DPH.</p>
-  <p class="do">Předat nákupčímu.</p></div>
-<div class="rule S4" data-rule="S4"><span class="hit">Platí pro tuto firmu</span><h3>S4 žádné varovné znaky</h3>
-  <p>Nic z výše uvedeného.</p>
-  <p class="do">Není to schválení: o dodavateli rozhodne člověk. Před platbou ověřte účet v registru DPH.</p></div>
-<p class="small">Platí-li víc pravidel najednou, vyhraje to výš. Členství v aktivní skupině DPH samo o sobě není varování; výsledek jen dostane poznámku.</p>
+<h2>Rules: how the result is decided</h2>
+<div class="rule S2" data-rule="S2"><span class="hit">Applies to this company</span><h3>S2 stop</h3>
+  <p>The company has ceased to exist, or its name contains "v likvidaci" (in liquidation: the company is being wound up), or its own or its group tax ID is on the list of unreliable VAT payers (an older copy of the list counts too).</p>
+  <p class="do">Stop and hand over to the head of purchasing.</p></div>
+<div class="rule S1" data-rule="S1"><span class="hit">Applies to this company</span><h3>S1 cannot be completed</h3>
+  <p>ARES does not know the IČO or did not answer; or ARES records an insolvency entry; or the list is missing, older than 72 hours or incomplete, so the tax ID cannot be verified.</p>
+  <p class="do">Hand over to the buyer. Check an insolvency entry in ISIR.</p></div>
+<div class="rule S3" data-rule="S3"><span class="hit">Applies to this company</span><h3>S3 flag</h3>
+  <p>The company is not a VAT payer (ARES shows no tax ID or no VAT registration) and is not in an active VAT group either.</p>
+  <p class="do">Hand over to the buyer.</p></div>
+<div class="rule S4" data-rule="S4"><span class="hit">Applies to this company</span><h3>S4 no warning signs</h3>
+  <p>None of the above.</p>
+  <p class="do">This is not an approval: a person decides about the supplier. Before payment, check the account in the VAT register.</p></div>
+<p class="small">If several rules apply at once, the one higher up wins. Membership in an active VAT group is not a warning by itself; the result only gets a note.</p>
 </div>
 </div>
 
 <div class="more">
-<h2>Jak před platbou ověřit účet</h2>
+<h2>How to check the account before payment</h2>
 <ol>
-  <li>Otevřete <a href="https://adisspr.mfcr.cz/dpr/DphReg" target="_blank" rel="noopener noreferrer">registr DPH</a> (veřejný web finanční správy).</li>
-  <li>Do pole za CZ napište číslice DIČ (u člena skupiny DIČ skupiny) a stiskněte Hledej.</li>
-  <li>Účet z faktury musí být v části "Bankovní účty určené ke zveřejnění". Když tam není, neplaťte na něj a předejte nákupčímu.</li>
+  <li>Open the <a href="https://adisspr.mfcr.cz/dpr/DphReg" target="_blank" rel="noopener noreferrer">VAT register</a> (a public website of the tax administration).</li>
+  <li>In the field after CZ type the digits of the tax ID (for a group member, the tax ID of the group) and press "Hledej" (Search).</li>
+  <li>The account on the invoice must be in the section "Bankovní účty určené ke zveřejnění" (published bank accounts). If it is not there, do not pay to it and hand over to the buyer.</li>
 </ol>
-<p><b>Tato stránka nekontroluje:</b> bankovní účet k úhradě, obsah insolvenčního rejstříku (vidí jen značku v ARES), sankční seznamy, vlastníky, soudy ani zprávy. U fyzických osob údaje nezobrazuje.</p>
-<p class="mute small">Nejde o směrnici žádné konkrétní firmy. Výsledek není schválení, o nákupu rozhoduje člověk. Stránka nic neukládá a zadané IČO posílá jen do ARES.</p>
+<p><b>This page does not check:</b> the bank account to be paid, the content of the insolvency register (it only sees the mark in ARES), sanctions lists, owners, courts or news. It shows no details of natural persons.</p>
+<p class="mute small">This is not the policy of any particular company. The result is not an approval; a person decides about the purchase. The page stores nothing and sends the entered IČO only to ARES.</p>
 
-<h2>Když něco nejde</h2>
+<h2>When something does not work</h2>
 <dl class="box facts">
-  <div><dt>"IČO má 8 číslic"</dt><dd>Zadejte 8 číslic, kratší číslo doplňte nulami zleva.</dd></div>
-  <div><dt>"ARES neodpověděl"</dt><dd>Zkuste to za pár minut. Do té doby firma není zkontrolovaná.</dd></div>
-  <div><dt>"seznam se nepodařilo stáhnout" (s kódy HTTP, to je číslo chyby serveru)</dt><dd>Zkuste to za pár minut. Pokud to trvá, ověřte DIČ v <a href="https://adisspr.mfcr.cz/dpr/DphReg" target="_blank" rel="noopener noreferrer">registru DPH</a>.</dd></div>
-  <div><dt>"seznam je zastaralý"</dt><dd>Ověřte DIČ v registru DPH. Seznam obnovuje správce stránky (autor projektu); dejte mu vědět přes repozitář na GitHubu.</dd></div>
+  <div><dt>"IČO has 8 digits"</dt><dd>Enter 8 digits; add zeros on the left to a shorter number.</dd></div>
+  <div><dt>"ARES did not answer"</dt><dd>Try again in a few minutes. Until then the company is not checked.</dd></div>
+  <div><dt>"the list could not be downloaded" (with HTTP codes, the error numbers of the server)</dt><dd>Try again in a few minutes. If it lasts, verify the tax ID in the <a href="https://adisspr.mfcr.cz/dpr/DphReg" target="_blank" rel="noopener noreferrer">VAT register</a>.</dd></div>
+  <div><dt>"the list is out of date"</dt><dd>Verify the tax ID in the VAT register. The list is refreshed by the maintainer of this page (the author of the project); let them know through the repository on GitHub.</dd></div>
 </dl>
 
-<h2>Podrobnosti</h2>
+<h2>Details</h2>
 <details>
-<summary>Postup kontroly</summary>
+<summary>How the check works</summary>
 <ol>
-  <li>Zadáte IČO.</li>
-  <li>Stránka se v tu chvíli zeptá ARES: název, datum zániku (den, kdy firma přestala existovat), DIČ firmy, DIČ skupiny DPH (je-li ve skupině), registraci k DPH a zda ARES eviduje insolvenční záznam (zápis o úpadkovém řízení).</li>
-  <li>DIČ firmy a DIČ skupiny (má-li ji) porovná se seznamem nespolehlivých plátců od finanční správy (kopie seznamu se obnovuje jednou denně).</li>
-  <li>Ukáže výsledek podle pravidel. Platí-li víc pravidel najednou, vyhraje to, které je výš.</li>
+  <li>You enter the IČO.</li>
+  <li>The page then asks ARES for: the name, the end date (the day the company ceased to exist), the tax ID of the company, the tax ID of the VAT group (if it is in a group), the VAT registration and whether ARES records an insolvency entry (a record of bankruptcy proceedings).</li>
+  <li>It compares the tax ID of the company and of its group (if any) with the tax administration's list of unreliable payers (the copy of the list is refreshed once a day).</li>
+  <li>It shows the result according to the rules. If several rules apply at once, the one higher up wins.</li>
 </ol>
 </details>
 <details>
-<summary>Příklady</summary>
-<p>ČEZ (45274649) - S4. Letiště Praha (28244532) - S4 s poznámkou o skupině DPH. Sberbank CZ (25083325) - S2, protože je v likvidaci; zároveň má insolvenční záznam, ale S2 má přednost před S1.</p>
-<p class="mute small">Příklady odpovídají stavu registrů 27. 12. 2026.</p>
+<summary>Examples</summary>
+<p>ČEZ (45274649) - S4. Letiště Praha, Prague Airport (28244532) - S4 with a note about the VAT group. Sberbank CZ (25083325) - S2 because it is in liquidation; it also has an insolvency entry, but S2 takes precedence over S1.</p>
+<p class="mute small">The examples match the state of the registers on 27 December 2026.</p>
 </details>
 <details>
-<summary>Slovníček pojmů</summary>
+<summary>Glossary</summary>
 <dl>
-  <dt>IČO</dt><dd>Identifikační číslo osoby: 8číselné číslo firmy.</dd>
-  <dt>DIČ</dt><dd>Daňové identifikační číslo: CZ a číslice.</dd>
-  <dt>DPH</dt><dd>Daň z přidané hodnoty.</dd>
-  <dt>ARES</dt><dd>Administrativní registr ekonomických subjektů, státní přehled firem od Ministerstva financí.</dd>
-  <dt>Skupina DPH</dt><dd>Několik firem, které platí DPH pod jedním společným DIČ (začíná CZ699).</dd>
-  <dt>Nespolehlivý plátce</dt><dd>Plátce DPH, kterého finanční správa (daňový úřad) zveřejnila v seznamu nespolehlivých.</dd>
-  <dt>ISIR</dt><dd>Insolvenční rejstřík: veřejný rejstřík úpadků.</dd>
-  <dt>S1, S2, S3, S4</dt><dd>Názvy čtyř možných výsledků. Nejsou to známky.</dd>
-  <dt>Nákupčí, vedoucí nákupu</dt><dd>Člověk, který objednává, a jeho nadřízený.</dd>
+  <dt>IČO</dt><dd>Company identification number: the 8-digit number of a Czech company.</dd>
+  <dt>Tax ID (DIČ)</dt><dd>Tax identification number: CZ and digits.</dd>
+  <dt>VAT (DPH)</dt><dd>Value added tax.</dd>
+  <dt>ARES</dt><dd>Administrative Register of Economic Subjects, the state overview of companies run by the Ministry of Finance.</dd>
+  <dt>VAT group</dt><dd>Several companies that pay VAT under one common tax ID (starts with CZ699).</dd>
+  <dt>Unreliable payer</dt><dd>A VAT payer that the tax administration (tax office) has published on its list of unreliable payers.</dd>
+  <dt>ISIR</dt><dd>Insolvency register: the public register of bankruptcies.</dd>
+  <dt>S1, S2, S3, S4</dt><dd>Names of the four possible results. They are not grades.</dd>
+  <dt>Buyer, head of purchasing</dt><dd>The person who orders, and that person's manager.</dd>
 </dl>
 </details>
 <details>
-<summary>Z čeho se projekt skládá</summary>
-<p>Jsou to tři samostatné nástroje se stejnými pravidly S1-S4. Výsledky si nepředávají. Spravuje je autor projektu.</p>
+<summary>What the project consists of</summary>
+<p>There are three separate tools with the same rules S1-S4. They do not pass results to each other. The author of the project maintains them.</p>
 <ul>
-  <li><b>Tato stránka</b> (<code>index.html</code>, <code>vat.js</code>): kontrola jednoho IČO v prohlížeči.</li>
-  <li><b>Program supplier.py</b> pro příkazový řádek: umí navíc ověřit, zda je účet k úhradě zveřejněný, a uloží výsledek do souboru.</li>
-  <li><b>Denní kontrola v n8n</b> (n8n je nástroj pro automatizace z propojených bloků): každý den zkontroluje 20 státních a velkých organizací a zapíše je do tabulky.</li>
+  <li><b>This page</b> (<code>index.html</code>, <code>vat.js</code>): check of one IČO in the browser.</li>
+  <li><b>The program supplier.py</b> for the command line: it can also check whether the account to be paid is published, and saves the result to a file.</li>
+  <li><b>Daily check in n8n</b> (n8n is a tool for automations built from connected blocks): every day it checks 20 state-owned and large organisations and writes them to a table.</li>
 </ul>
-<p>Seznam nespolehlivých plátců pro tuto stránku stahuje jednou denně od finanční správy automat na GitHubu. Prohlížeč se finanční správy sám zeptat neumí, proto stránka nevidí zveřejněné účty.</p>
-<p>Tato stránka se nijak neinstaluje. Program a denní kontrolu spouští technicky zdatnější uživatel; návod je v <a href="https://github.com/Viber-Bober/supplier-check" target="_blank" rel="noopener noreferrer">repozitáři</a> (úložišti kódu). Kontrola čísla účtu je navíc jen v programu.</p>
+<p>An automatic job on GitHub downloads the list of unreliable payers for this page from the tax administration once a day. A browser cannot ask the tax administration by itself, so the page does not see the published accounts.</p>
+<p>This page needs no installation. The program and the daily check are run by a more technical user; the instructions are in the <a href="https://github.com/Viber-Bober/supplier-check" target="_blank" rel="noopener noreferrer">repository</a> (the code storage). The check of an account number is only in the program.</p>
 </details>
 </div>
 </main>
@@ -181,8 +181,8 @@ main{max-width:72rem;padding-top:2.5rem}
 const ARES = 'https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/';
 const VAT_LOOKUP = 'https://adisspr.mfcr.cz/dpr/DphReg';
 const ISIR = 'https://isir.justice.cz/isir/common/index.do';
-// Names of legal forms, from the ARES code list PravniForma (27. 12. 2026).
-const LEGAL_FORMS = {"000":"Zatím neurčeno","111":"Veřejná obchodní společnost","112":"Společnost s ručením omezeným","113":"Společnost komanditní","114":"Společnost komanditní na akcie","115":"Společný podnik","116":"Zájmové sdružení","117":"Nadace","118":"Nadační fond","121":"Akciová společnost","131":"Svépomocné zemědělské družstvo","141":"Obecně prospěšná společnost","145":"Společenství vlastníků jednotek","151":"Komoditní burza","161":"Ústav","201":"Zemědělské družstvo","205":"Družstvo","211":"Družstevní podnik zemědělský","231":"Výrobní družstvo","232":"Spotřební družstvo","233":"Bytové družstvo","234":"Jiné družstvo","241":"Družstevní podnik (s jedním zakladatelem)","242":"Společný podnik (s více zakladateli)","251":"Zájmová organizace družstev","261":"Společná zájmová organizace družstev","301":"Státní podnik","311":"Státní banka československá","312":"Banka-státní peněžní ústav","313":"Česká národní banka","314":"Česká konsolidační agentura","321":"Rozpočtová organizace","325":"Organizační složka státu","326":"Stálý rozhodčí soud","331":"Příspěvková organizace","341":"Státní hospodářská organizace řízená okresním úřadem","343":"Obecní podnik","351":"Československé státní dráhy - státní organizace","352":"České dráhy","353":"Rada pro veřejný dohled nad auditem","361":"Veřejně prospěšná instituce","381":"Fond (ze zákona)","391":"Zdravotní pojišťovna","401":"Sdružení mezinárodního obchodu","411":"Podnik se zahraniční majetkovou účastí","421":"Odštěpný závod zahraniční právnické osoby","422":"Organizační složka zahraničního nadačního fondu","423":"Organizační složka zahraniční nadace","426":"Zastoupení zahraniční banky","431":"Banka - akciová společnost","432":"Spořitelna","435":"Pojišťovna - státní podnik","436":"Pojišťovna - akciová společnost","437":"Pojišťovna - družstvo","438":"Pojišťovna - družstevní podnik","441":"Podnik zahraničního obchodu","442":"Účelová zahraničně obchodní organizace","501":"Odštěpný závod nebo jiná organizační složka podniku zapisující se do obchodního rejstříku","511":"Pobočka státního peněžního ústavu","513":"Pobočka spořitelny","514":"Oblastní závod pojišťovny","521":"Samostatná drobná provozovna obecního úřadu","531":"Oblastní organizační jednotka ČD","532":"Účelová organizační jednotka ČD","533":"Specializovaná organizační jednotka ČD","534":"Jednotka státní drážní -technická inspekce","535":"Jednotka sboru ozbrojené ochrany železnic","536":"Jednotka drážního správního úřadu","541":"Podílový, penzijní fond","601":"Vysoká škola (veřejná, státní)","602":"Fakulta vysoké školy","603":"Jiné pracoviště vysoké školy / fakulty","611":"Střední škola","621":"Základní škola","625":"Školské zařízení","631":"Předškolní zařízení","641":"Školská právnická osoba","651":"Zdravotnické zařízení","661":"Veřejná výzkumná instituce","671":"Veřejné neziskové ústavní zdravotnické zařízení","701":"Sdružení (svaz, spolek, společnost, klub aj.)","702":"Pojišťovací spolek","703":"Odborová organizace a organizace zaměstnavatelů","704":"Zvláštní organizace pro zastoupení českých zájmů v mezinárodních nevládních organizacích","705":"Podnik nebo hospodářské zařízení sdružení","706":"Spolek","707":"Odborová organizace","708":"Organizace zaměstnavatelů","711":"Politická strana, politické hnutí","715":"Podnik nebo hospodářské zařízení politické strany","721":"Církevní organizace a náboženské společnosti","722":"Evidované církevní právnické osoby","723":"Svazy církví a náboženských společností","731":"Organizační jednotka sdružení","732":"Organizační jednotka politické strany, politického hnutí","733":"Organizační jednotka odborové organizace a organizace zaměstnavatelů","734":"Organizační jednotka zvláštní organizace pro zastoupení českých zájmů v mezinárodních nevládních organizacích","736":"Pobočný spolek","741":"Stavovská organizace - profesní komora","745":"Komora (s výjimkou profesních komor)","751":"Zájmové sdružení právnických osob","761":"Honební společenstvo","771":"Dobrovolný svazek obcí","801":"Obec (obecní úřad)","802":"Okresní úřad","804":"Kraj a hl.m.Praha","805":"Regionální rada regionu soudržnosti","901":"Zastupitelský orgán jiných států","906":"Zahraniční spolek","907":"Mezinárodní odborová organizace","908":"Mezinárodní organizace zaměstnavatelů","911":"Zahraniční kulturní, informační středisko, rozhlasová, tisková a televizní agentura","921":"Mezinárodní nevládní organizace","922":"Organizační jednotka mezinárodní nevládní organizace","931":"Evropské hospodářské zájmové sdružení","932":"Evropská společnost","933":"Evropská družstevní společnost","936":"Zahraniční pobočný spolek","937":"Pobočná mezinárodní odborová organizace","938":"Pobočná mezinárodní organizace zaměstnavatelů","941":"Evropské seskupení pro územní spolupráci","950":"Subjekt právním řádem výslovně neupravený","951":"Mezinárodní vojenská organizace vzniklá na základě mezinárodní smlouvy","952":"Konsorcium evropské výzkumné infrastruktury","960":"Právnická osoba zřízená zvláštním zákonem zapisovaná do veřejného rejstříku","152":"Garanční fond obchodníků s cennými papíry","302":"Národní podnik","332":"Státní příspěvková organizace","333":"Státní příspěvková organizace ostatní","334":"Veřejná kulturní instituce","362":"Česká tisková kancelář","382":"Státní fond ze zákona nezapisující se do obchodního rejstříku","392":"Všeobecná zdravotní pojišťovna","420":"Zahraniční osoba","525":"Vnitřní organizační jednotka organizační složky státu","811":"Městská část, městský obvod","961":"Svěřenský fond","962":"Zahraniční svěřenský fond","963":"Národní akreditační úřad pro terciární vzdělávání","964":"Historická právnická osoba - církevní fond","999":"Ostatní"};
+// Names of legal forms, from the ARES code list PravniForma (27 December 2026), translated into English (not official names).
+const LEGAL_FORMS = {"000":"Not yet determined","111":"General partnership","112":"Limited liability company","113":"Limited partnership","114":"Partnership limited by shares","115":"Joint venture","116":"Special-interest association","117":"Foundation","118":"Endowment fund","121":"Joint-stock company","131":"Agricultural self-help cooperative","141":"Public benefit company","145":"Association of unit owners","151":"Commodity exchange","161":"Institute","201":"Agricultural cooperative","205":"Cooperative","211":"Agricultural cooperative enterprise","231":"Producers' cooperative","232":"Consumers' cooperative","233":"Housing cooperative","234":"Other cooperative","241":"Cooperative enterprise (one founder)","242":"Joint enterprise (several founders)","251":"Special-interest organisation of cooperatives","261":"Joint special-interest organisation of cooperatives","301":"State enterprise","311":"State Bank of Czechoslovakia","312":"Bank - state financial institution","313":"Czech National Bank","314":"Czech Consolidation Agency","321":"Budgetary organisation","325":"Organisational unit of the state","326":"Permanent arbitration court","331":"Contributory organisation","341":"State economic organisation run by a district office","343":"Municipal enterprise","351":"Czechoslovak State Railways - state organisation","352":"Czech Railways","353":"Public Audit Oversight Board","361":"Public service institution","381":"Fund (established by law)","391":"Health insurance company","401":"International trade association","411":"Enterprise with foreign ownership participation","421":"Branch of a foreign legal entity","422":"Organisational unit of a foreign endowment fund","423":"Organisational unit of a foreign foundation","426":"Representative office of a foreign bank","431":"Bank - joint-stock company","432":"Savings bank","435":"Insurance company - state enterprise","436":"Insurance company - joint-stock company","437":"Insurance company - cooperative","438":"Insurance company - cooperative enterprise","441":"Foreign trade enterprise","442":"Special-purpose foreign trade organisation","501":"Branch or other organisational unit of an enterprise entered in the Commercial Register","511":"Branch of a state financial institution","513":"Savings bank branch","514":"Regional branch of an insurance company","521":"Independent small establishment of a municipal office","531":"Regional organisational unit of Czech Railways","532":"Special-purpose organisational unit of Czech Railways","533":"Specialised organisational unit of Czech Railways","534":"Unit of the State Railway Technical Inspection","535":"Unit of the railway armed protection corps","536":"Unit of the Rail Authority","541":"Unit trust or pension fund","601":"Higher education institution (public, state)","602":"Faculty of a higher education institution","603":"Other unit of a higher education institution or faculty","611":"Secondary school","621":"Primary school","625":"School facility","631":"Pre-school facility","641":"School legal entity","651":"Healthcare facility","661":"Public research institution","671":"Public non-profit inpatient healthcare facility","701":"Association (union, society, company, club etc.)","702":"Insurance association","703":"Trade union and employers' organisation","704":"Special organisation representing Czech interests in international non-governmental organisations","705":"Enterprise or business facility of an association","706":"Registered association","707":"Trade union","708":"Employers' organisation","711":"Political party, political movement","715":"Enterprise or business facility of a political party","721":"Church organisations and religious societies","722":"Registered church legal entities","723":"Unions of churches and religious societies","731":"Organisational unit of an association","732":"Organisational unit of a political party or movement","733":"Organisational unit of a trade union and employers' organisation","734":"Organisational unit of a special organisation representing Czech interests in international non-governmental organisations","736":"Branch association","741":"Professional self-governing organisation - professional chamber","745":"Chamber (except professional chambers)","751":"Interest association of legal entities","761":"Hunting association","771":"Voluntary association of municipalities","801":"Municipality (municipal office)","802":"District office","804":"Region and the City of Prague","805":"Regional council of a cohesion region","901":"Representative body of other states","906":"Foreign association","907":"International trade union","908":"International employers' organisation","911":"Foreign cultural or information centre, radio, press and television agency","921":"International non-governmental organisation","922":"Organisational unit of an international non-governmental organisation","931":"European Economic Interest Grouping","932":"European company","933":"European cooperative society","936":"Foreign branch association","937":"Branch international trade union","938":"Branch international employers' organisation","941":"European grouping of territorial cooperation","950":"Entity not expressly regulated by law","951":"International military organisation established under an international treaty","952":"European research infrastructure consortium","960":"Legal entity established by a special act and entered in a public register","152":"Securities dealers' guarantee fund","302":"National enterprise","332":"State contributory organisation","333":"State contributory organisation, other","334":"Public cultural institution","362":"Czech News Agency","382":"State fund established by law, not entered in the Commercial Register","392":"General Health Insurance Company","420":"Foreign person","525":"Internal organisational unit of an organisational unit of the state","811":"City district, city borough","961":"Trust fund","962":"Foreign trust fund","963":"National Accreditation Bureau for Higher Education","964":"Historical legal entity - church fund","999":"Other"};
 // Legal form codes of natural persons: their names are not shown.
 const NATURAL_PERSON = /^(10\d|424|425)$/;
 const form = document.getElementById('form');
@@ -208,10 +208,10 @@ function el(tag, text, cls) {
 }
 
 // Rows that answer "may I order" come first; the rest identifies the company.
-const CHECKS = ['Nespolehlivý plátce DPH', 'Insolvenční rejstřík podle ARES', 'Právní stav podle ARES',
-  'Registrace plátce DPH podle ARES', 'Skupina DPH podle ARES', 'Zveřejněné účty'];
+const CHECKS = ['Unreliable VAT payer', 'Insolvency register according to ARES', 'Legal status according to ARES',
+  'VAT registration according to ARES', 'VAT group according to ARES', 'Published accounts'];
 // S4 has no action in its verdict; this is the one of its rule.
-const AFTER_S4 = 'Není to schválení. Před platbou ověřte účet v registru DPH.';
+const AFTER_S4 = 'This is not an approval. Before payment, check the account in the VAT register.';
 
 function factList(rows) {
   const list = el('dl', '', 'box facts');
@@ -241,7 +241,7 @@ function show(rule, verdict, rows, note) {
     const head = el('div', '', 'head');
     head.append(el('span', code, 'code'), el('span', title, 'title'));
     box.append(head, el('p', action || (rule === 'S4' ? AFTER_S4 : ''), 'act'));
-    const name = (rows || []).find(row => row[0] === 'Název');
+    const name = (rows || []).find(row => row[0] === 'Name');
     if (name) box.append(el('p', name[1] + ', IČO ' + input.value.replace(/\s/g, ''), 'who'));
     result.append(box);
   }
@@ -249,94 +249,95 @@ function show(rule, verdict, rows, note) {
   if (!rows) return;
   const checks = rows.filter(row => CHECKS.includes(row[0]))
     .sort((a, b) => CHECKS.indexOf(a[0]) - CHECKS.indexOf(b[0]));
-  result.append(el('h3', 'Co bylo ověřeno'), factList(checks),
-    el('h3', 'Údaje o firmě'), factList(rows.filter(row => !CHECKS.includes(row[0]))));
+  result.append(el('h3', 'What was checked'), factList(checks),
+    el('h3', 'Company details'), factList(rows.filter(row => !CHECKS.includes(row[0]))));
 }
 
-const S1 = 'S1 - kontrolu nelze dokončit. Předat nákupčímu.';
-const S2 = 'S2 - stop. Předat vedoucímu nákupu.';
+const S1 = 'S1 - the check cannot be completed. Hand over to the buyer.';
+const S2 = 'S2 - stop. Hand over to the head of purchasing.';
 
-function czechDate(iso) {
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function formatDate(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
-  return m ? Number(m[3]) + '. ' + Number(m[2]) + '. ' + m[1] : 'neuvedeno';
+  return m ? Number(m[3]) + ' ' + MONTHS[m[2] - 1] + ' ' + m[1] : 'not given';
 }
 
 // State of the company in one ARES source (ARES code list StavZdroje).
 function registration(state, active, none) {
   if (state === 'AKTIVNI') return active;
   if (state === 'NEEXISTUJICI') return none;
-  if (state === 'ZANIKLY') return 'ARES eviduje už jen zaniklý záznam';
-  if (state === 'HISTORICKY') return 'ARES eviduje už jen historický záznam';
-  return 'ARES tento údaj neuvádí';
+  if (state === 'ZANIKLY') return 'ARES keeps only a ceased entry';
+  if (state === 'HISTORICKY') return 'ARES keeps only a historical entry';
+  return 'ARES does not give this information';
 }
 
 function render(ico, record, list) {
   const data = list && list.data;
   const code = String(record.pravniForma || '');
   if (!code || NATURAL_PERSON.test(code)) {
-    show('', '', null, 'Stránka zobrazuje jen právnické osoby. U tohoto IČO se údaje nezobrazují.');
+    show('', '', null, 'This page shows legal entities only. No details are shown for this IČO.');
     return;
   }
-  const name = record.obchodniJmeno || 'neuveden';
+  const name = record.obchodniJmeno || 'not given';
   const liquidation = plain(name).includes('v likvidaci');
   const ceased = record.datumZaniku;
   const sources = record.seznamRegistraci || {};
   const insolvency = sources.stavZdrojeIr;
-  const state = ceased ? 'zanikla dne ' + czechDate(ceased)
-    : liquidation ? 'v likvidaci (podle názvu firmy)'
-    : 'ARES neuvádí datum zániku a název neobsahuje likvidaci';
+  const state = ceased ? 'ceased to exist on ' + formatDate(ceased)
+    : liquidation ? 'in liquidation (according to the company name)'
+    : 'ARES gives no end date and the name does not mention liquidation';
   const warning = insolvency === 'AKTIVNI';
   const group = record.dicSkDph;
   const member = Boolean(group) && sources.stavZdrojeSkDph === 'AKTIVNI';
   const registered = sources.stavZdrojeDph ? sources.stavZdrojeDph === 'AKTIVNI' : undefined;
   const {rule, vat} = decide(record.dic, data, Date.now(), ceased || liquidation, warning, group, member, registered);
   const numbers = [record.dic, group].filter(Boolean);
-  const date = data ? czechDate(data.generated_at) : '';
+  const date = data ? formatDate(data.generated_at) : '';
   const findings = {
-    listed: 'Nespolehlivý plátce DPH podle údajů ze dne ' + date + ': '
+    listed: 'Unreliable VAT payer according to the data of ' + date + ': '
       + numbers.filter(d => vatStatus(d, data, Date.now()) === 'listed').join(', '),
-    ok: group ? 'OK - mezi nespolehlivými plátci není ' + numbers.join(' ani ') + ' (ke dni ' + date + ')'
-      : 'OK - DIČ není mezi nespolehlivými plátci ke dni ' + date,
-    noDic: 'Podle ARES není plátcem DPH (chybí DIČ).',
-    unregistered: registered === false ? 'Firma podle ARES není registrována k DPH (DIČ ' + record.dic + ' má jen pro jiné daně).'
-      : 'DIČ nenalezeno v registru DPH ke dni ' + date,
-    unknown: 'Neověřeno, protože ' + ((list && list.problem) || 'seznam toto DIČ nepokrývá') + '.'
+    ok: group ? 'OK - not among the unreliable payers: ' + numbers.join(' and ') + ' (as of ' + date + ')'
+      : 'OK - the tax ID is not among the unreliable payers as of ' + date,
+    noDic: 'Not a VAT payer according to ARES (no tax ID).',
+    unregistered: registered === false ? 'According to ARES the company is not registered for VAT (it has the tax ID ' + record.dic + ' for other taxes only).'
+      : 'Tax ID not found in the VAT register as of ' + date,
+    unknown: 'Not verified, because ' + ((list && list.problem) || 'the list does not cover this tax ID') + '.'
   };
   const rows = [
-    ['Název', name],
-    ['Právní forma', (LEGAL_FORMS[code] || 'neznámá') + ' (kód ' + code + ')'],
-    ['IČO', ico + (checkDigitOk(ico) ? '' : ' (kontrolní číslice nesouhlasí)')],
-    ['Datum vzniku', czechDate(record.datumVzniku)],
-    ['Sídlo', (record.sidlo || {}).textovaAdresa || 'neuvedeno'],
-    ['Právní stav podle ARES', state],
-    ['Registrace plátce DPH podle ARES',
-      registration(sources.stavZdrojeDph, 'aktivní', 'ARES registraci k DPH neeviduje')
-      + (record.dic ? ', DIČ ' + record.dic : '')],
-    ...(group ? [['Skupina DPH podle ARES',
-      registration(sources.stavZdrojeSkDph, 'aktivní', 'ARES registraci skupiny neeviduje') + ', DIČ skupiny ' + group]] : []),
-    ['Insolvenční rejstřík podle ARES',
-      registration(insolvency, 'ARES eviduje záznam o této firmě', 'ARES žádný záznam neeviduje'),
-      ISIR, 'ověřit v ISIR'],
-    ['Nespolehlivý plátce DPH', findings[vat], VAT_LOOKUP, 'otevřít registr DPH'],
-    ['Zveřejněné účty', 'tato stránka účty nekontroluje'],
-    ['Záznam v ARES aktualizován', czechDate(record.datumAktualizace)]
+    ['Name', name],
+    ['Legal form', (LEGAL_FORMS[code] || 'unknown') + ' (code ' + code + ')'],
+    ['IČO', ico + (checkDigitOk(ico) ? '' : ' (the check digit does not match)')],
+    ['Date established', formatDate(record.datumVzniku)],
+    ['Registered address', (record.sidlo || {}).textovaAdresa || 'not given'],
+    ['Legal status according to ARES', state],
+    ['VAT registration according to ARES',
+      registration(sources.stavZdrojeDph, 'active', 'ARES records no VAT registration')
+      + (record.dic ? ', tax ID ' + record.dic : '')],
+    ...(group ? [['VAT group according to ARES',
+      registration(sources.stavZdrojeSkDph, 'active', 'ARES records no group registration') + ', group tax ID ' + group]] : []),
+    ['Insolvency register according to ARES',
+      registration(insolvency, 'ARES records an entry about this company', 'ARES records no entry'),
+      ISIR, 'check in ISIR'],
+    ['Unreliable VAT payer', findings[vat], VAT_LOOKUP, 'open the VAT register'],
+    ['Published accounts', 'this page does not check accounts'],
+    ['ARES record updated', formatDate(record.datumAktualizace)]
   ];
   const verdicts = {
     S1, S2,
-    S3: 'S3 - upozornění. Předat nákupčímu.',
-    S4: 'S4 - žádné varovné znaky v prověřených údajích.'
+    S3: 'S3 - flag. Hand over to the buyer.',
+    S4: 'S4 - no warning signs in the checked data.'
   };
   const notes = [
-    vat === 'unknown' ? findings.unknown + ' Co dělat: zkuste to za pár minut znovu; pokud to nepomůže, ověřte DIČ přímo v registru DPH (odkaz níže) a předejte nákupčímu.' : '',
-    warning ? 'ARES eviduje insolvenční záznam. Ověřte jej v ISIR.' : '',
-    member && vat === 'ok' ? 'Poznámka: firma je ve skupině DPH ' + group + '. Zkontrolováno vlastní i skupinové DIČ; členství samo není varování.' : ''
+    vat === 'unknown' ? findings.unknown + ' What to do: try again in a few minutes; if that does not help, verify the tax ID directly in the VAT register (link below) and hand over to the buyer.' : '',
+    warning ? 'ARES records an insolvency entry. Check it in ISIR.' : '',
+    member && vat === 'ok' ? 'Note: the company is in VAT group ' + group + '. Both its own and the group tax ID were checked; membership by itself is not a warning.' : ''
   ];
   show(rule, verdicts[rule], rows, notes.filter(Boolean).join(' '));
 }
 
 // The daily list is read both from this site and from GitHub; the newest usable copy wins.
 const VAT_SOURCES = [
-  ['tato stránka', 'data/unreliable_vat.json'],
+  ['this site', 'data/unreliable_vat.json'],
   ['GitHub', 'https://raw.githubusercontent.com/Viber-Bober/supplier-check/main/data/unreliable_vat.json']
 ];
 const fetchList = url => fetch(url, {signal: AbortSignal.timeout(15000), credentials: 'omit', cache: 'no-store'});
@@ -348,11 +349,11 @@ form.addEventListener('submit', async (event) => {
   const run = ++latest;
   if (!/^\d{8}$/.test(ico)) {
     button.disabled = false;
-    show('', '', null, 'IČO má 8 číslic. Kratší číslo doplňte nulami zleva.');
+    show('', '', null, 'IČO has 8 digits. Add zeros on the left to a shorter number.');
     return;
   }
   button.disabled = true;
-  show('', '', null, 'Dotazuji se v ARES...');
+  show('', '', null, 'Asking ARES...');
   try {
     const response = await fetch(ARES + ico, {signal: AbortSignal.timeout(15000), credentials: 'omit'});
     const record = response.ok ? await response.json() : null;
@@ -360,15 +361,15 @@ form.addEventListener('submit', async (event) => {
     if (record) {
       let list = null;
       if ((record.dic || record.dicSkDph) && record.pravniForma && !NATURAL_PERSON.test(record.pravniForma)) {
-        show('', '', null, 'Ověřuji DIČ v seznamu nespolehlivých plátců...');
+        show('', '', null, 'Checking the tax ID against the list of unreliable payers...');
         list = await loadVat(VAT_SOURCES, fetchList, Date.now());
       }
       if (run === latest) render(ico, record, list);
     }
-    else if (response.status === 404) show('S1', S1, null, 'ARES toto IČO nezná.' + (checkDigitOk(ico) ? '' : ' Kontrolní číslice (poslední číslice IČO) nesouhlasí: nejspíš je v čísle překlep.'));
-    else show('S1', S1, null, 'ARES neodpověděl správně (kód ' + response.status + '). Firma proto není zkontrolovaná.');
+    else if (response.status === 404) show('S1', S1, null, 'ARES does not know this IČO.' + (checkDigitOk(ico) ? '' : ' The check digit (the last digit of the IČO) does not match: most likely there is a typo in the number.'));
+    else show('S1', S1, null, 'ARES did not answer correctly (code ' + response.status + '). The company is therefore not checked.');
   } catch (error) {
-    if (run === latest) show('S1', S1, null, 'ARES neodpověděl. Firma proto není zkontrolovaná.');
+    if (run === latest) show('S1', S1, null, 'ARES did not answer. The company is therefore not checked.');
   } finally {
     if (run === latest) button.disabled = false;
   }
