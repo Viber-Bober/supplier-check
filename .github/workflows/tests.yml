@@ -1,0 +1,53 @@
+# supplier-check CI: repository tests, then the Docker image and the same tests inside it.
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Repository tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Check rules (Python)
+        run: python3 -m unittest discover -s tests
+      - name: Web page rules (JavaScript)
+        run: cat vat.js tests/vat.js | node
+      - name: SQL invoice matching
+        working-directory: sql
+        run: |
+          python3 run.py
+          python3 -m unittest test_match
+
+  docker:
+    name: Docker image
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build the image
+        run: docker build -t supplier-check:ci .
+      - name: Start the program
+        run: docker run --rm --network none supplier-check:ci rules
+      - name: Tests inside the container, network off
+        run: |
+          docker run --rm --network none --entrypoint sh supplier-check:ci -ec '
+            python3 -m unittest discover -s tests
+            cat vat.js tests/vat.js | node
+            cd sql
+            python3 run.py
+            python3 -m unittest test_match
+          '

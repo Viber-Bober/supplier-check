@@ -1,0 +1,14 @@
+# supplier-check container: files that are not needed inside the image.
+.git
+.github
+docs
+cards/
+data/*
+!data/unreliable_vat.json
+**/__pycache__
+**/*.pyc
+**/*.db
+**/*.sqlite
+.env
+ares*.json
+**/.DS_Store

@@ -540,3 +540,17 @@ Author: Yaroslav Mykolaienko. Built with AI coding agents.
 
 The [`sql/`](sql/README.md) folder replays the three-way invoice match (order, goods receipt, contract) in SQLite on invented test invoices.
 It is a separate local version, not the Power Automate flows. Run: `cd sql && python3 run.py`; tests: `python3 -m unittest -v test_match`.
+
+## Docker and CI
+
+The [`Dockerfile`](Dockerfile) packs the command-line check and its tests into one image: Python 3.12 with no extra packages, plus Node for the test of the web page rules.
+
+```sh
+docker build -t supplier-check .
+docker run --rm supplier-check                   # print the rules
+docker run --rm supplier-check check 28244532    # check one company (needs internet)
+```
+
+Cards and history stay inside the container and are removed with it.
+
+GitHub Actions ([`tests.yml`](.github/workflows/tests.yml)) runs on pushes to `main` and on pull requests: the rule tests, the web page test and the SQL matching, then it builds the image and runs the same tests inside the container with the network switched off.
