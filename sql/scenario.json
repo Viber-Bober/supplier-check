@@ -1,0 +1,138 @@
+{
+  "about": "Replay of the recorded test runs of 27-28 December 2026. Invoices are the .isdoc files in invoices/. Suppliers, orders, receipts and decisions are NOT exported from Excel: they are typed in by hand from the notes of those runs, which are not in this repository. 'flow' = result recorded from the Power Automate run, 'sql' = expected result under the current rules; they differ where a rule was added after that run, and for 2026-0159 also because of a flow defect (flow_defect) fixed the same evening. 'register_after' = statuses the register had afterwards.",
+
+  "suppliers": [
+    {"ico": "00000000", "name": "Beta Montaz", "iban": "CZ0000000000000000000000"}
+  ],
+  "contracts": [
+    {"contract_no": "C-101", "owner_name": "Alfa Kabel"},
+    {"contract_no": "C-102", "owner_name": "Beta Montaz"},
+    {"contract_no": "C-103", "owner_name": "Gama IT"}
+  ],
+
+  "runs": [
+    {
+      "name": "first run (no contract owner check yet)",
+      "orders": [["PO-261227-165056", "00000000", 1000, 42, ""]],
+      "receipts": [["PO-261227-165056", 1000]],
+      "intake": ["t.isdoc", "t2_match.isdoc"],
+      "decisions": {"2026-0147": "Reject"},
+      "expect": {
+        "2026-0147": {"flow": "NO-ORDER", "sql": "NO-ORDER; WRONG-CONTRACT"},
+        "2026-0148": {"flow": "MATCH-OK", "sql": "WRONG-CONTRACT"}
+      },
+      "register_after": {"2026-0148": "Approved"}
+    },
+    {
+      "name": "wrong contract",
+      "intake": ["t3_wrong_contract.isdoc"],
+      "decisions": {"2026-0149": "Reject"},
+      "expect": {
+        "2026-0149": {"flow": "WRONG-CONTRACT; QTY-OVER-RECEIVED", "sql": "WRONG-CONTRACT; QTY-OVER-ORDER; QTY-OVER-RECEIVED"}
+      }
+    },
+    {
+      "name": "ordinary match",
+      "orders": [["PO-261227-175521", "00000000", 10, 42, "C-102"]],
+      "receipts": [["PO-261227-175521", 10]],
+      "intake": ["t4_match_contract.isdoc"],
+      "expect": {"2026-0150": {"flow": "MATCH-OK", "sql": "MATCH-OK"}},
+      "register_after": {"2026-0150": "Rejected"}
+    },
+    {
+      "name": "price, new supplier, changed account",
+      "intake": ["t5_price_diff.isdoc", "t6_new_supplier.isdoc", "t7_account_changed.isdoc"],
+      "decisions": {"2026-0151": "Reject", "2026-0152": "Reject", "2026-0153": "Approve"},
+      "expect": {
+        "2026-0151": {"flow": "PRICE-DIFF", "sql": "PRICE-DIFF"},
+        "2026-0152": {"flow": "NO-ORDER; NewSupplier", "sql": "NO-ORDER; NewSupplier"},
+        "2026-0153": {"flow": "AccountChanged", "sql": "AccountChanged"}
+      }
+    },
+    {
+      "name": "no goods receipt yet",
+      "orders": [["PO-261227-210511", "00000000", 5, 42, "C-102"]],
+      "intake": ["t8_waiting_receipt.isdoc"],
+      "expect": {"2026-0154": {"flow": "WAITING", "sql": "WAITING"}}
+    },
+    {
+      "name": "goods received, same invoice again",
+      "receipts": [["PO-261227-210511", 5]],
+      "expect": {"2026-0154": {"flow": "MATCH-OK", "sql": "MATCH-OK"}}
+    },
+    {
+      "name": "second invoice on a used-up order",
+      "intake": ["t9_duplicate_check.isdoc"],
+      "decisions": {"2026-0155": "Reject"},
+      "expect": {"2026-0155": {"flow": "QTY-OVER-RECEIVED", "sql": "QTY-OVER-ORDER; QTY-OVER-RECEIVED"}}
+    },
+    {
+      "name": "duplicate upload (the flow once added these twice)",
+      "intake": ["t10_duplicate_check2.isdoc", "t11_duplicate_check3.isdoc"],
+      "intake_duplicates": ["t10_duplicate_check2.isdoc", "t11_duplicate_check3.isdoc"],
+      "no_match": true,
+      "register_after": {"2026-0156": "Rejected", "2026-0157": "Rejected"}
+    },
+    {
+      "name": "two invoices on one order in one run (the flow passed both: defect)",
+      "receipts": [["PO-261227-175521", 10]],
+      "intake": ["TEST_by_Claude_t12_repro_a.isdoc", "TEST_by_Claude_t13_repro_b.isdoc"],
+      "expect": {
+        "2026-0158": {"flow": "MATCH-OK", "sql": "QTY-OVER-ORDER", "billed_before": 10},
+        "2026-0159": {"flow": "MATCH-OK", "sql": "QTY-OVER-ORDER; QTY-OVER-RECEIVED", "billed_before": 20, "flow_defect": true}
+      },
+      "register_after": {"2026-0158": "NotNeeded", "2026-0159": "NotNeeded"}
+    },
+    {
+      "name": "after the run-memory fix",
+      "receipts": [["PO-261227-175521", 20], ["PO-261227-210511", 5]],
+      "intake": ["TEST_by_Claude_t14_repro_c.isdoc", "TEST_by_Claude_t15_ordinary.isdoc", "TEST_by_Claude_t17_double_b.isdoc"],
+      "decisions": {"2026-0163": "Reject"},
+      "expect": {
+        "2026-0160": {"flow": "MATCH-OK", "sql": "QTY-OVER-ORDER", "billed_before": 30},
+        "2026-0161": {"flow": "MATCH-OK", "sql": "QTY-OVER-ORDER", "billed_before": 5},
+        "2026-0163": {"flow": "QTY-OVER-RECEIVED", "sql": "QTY-OVER-ORDER; QTY-OVER-RECEIVED", "billed_before": 40}
+      },
+      "register_after": {"2026-0159": "Rejected", "2026-0160": "NotNeeded", "2026-0161": "NotNeeded"}
+    },
+    {
+      "name": "over the order: receipt refused, invoice flagged",
+      "enable_receipt_rules": true,
+      "orders": [["PO-261227-224957", "00000000", 10, 42, "C-102"]],
+      "receipts": [
+        ["PO-261227-224957", 11, "OVER_ORDER"],
+        ["PO-261227-224957", 6],
+        ["PO-261227-224957", 5, "OVER_ORDER"],
+        ["PO-261227-224957", 4]
+      ],
+      "intake": ["TEST_by_Claude_t18_full_order.isdoc", "TEST_by_Claude_t16_double_a.isdoc"],
+      "decisions": {"2026-0162": "Reject"},
+      "expect": {
+        "2026-0164": {"flow": "MATCH-OK", "sql": "MATCH-OK"},
+        "2026-0162": {"flow": "QTY-OVER-ORDER", "sql": "QTY-OVER-ORDER", "billed_before": 30}
+      }
+    },
+    {
+      "name": "one piece more than the whole order",
+      "intake": ["TEST_by_Claude_t19_one_more.isdoc"],
+      "decisions": {"2026-0165": "Reject"},
+      "expect": {"2026-0165": {"flow": "QTY-OVER-ORDER; QTY-OVER-RECEIVED", "sql": "QTY-OVER-ORDER; QTY-OVER-RECEIVED", "billed_before": 10}}
+    },
+    {
+      "name": "single invoice right after intake",
+      "orders": [["PO-261227-235141", "00000000", 10, 42, "C-102"]],
+      "receipts": [["PO-261227-235141", 10]],
+      "intake": ["TEST_by_Claude_t20_right_away.isdoc"],
+      "expect": {"2026-0166": {"flow": "MATCH-OK", "sql": "MATCH-OK"}}
+    },
+    {
+      "name": "batch of three",
+      "intake": ["TEST_by_Claude_t21_batch_a.isdoc", "TEST_by_Claude_t22_batch_b.isdoc", "TEST_by_Claude_t23_batch_c.isdoc"],
+      "expect": {
+        "2026-0167": {"flow": "MATCH-OK", "sql": "MATCH-OK", "billed_before": 1},
+        "2026-0168": {"flow": "MATCH-OK", "sql": "MATCH-OK", "billed_before": 2},
+        "2026-0169": {"flow": "MATCH-OK", "sql": "MATCH-OK", "billed_before": 3}
+      }
+    }
+  ]
+}

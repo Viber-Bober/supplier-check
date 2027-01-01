@@ -535,3 +535,8 @@ On 28 December 2026, on a copy of the repository: `Ran 22 tests`, `OK` and `list
 ---
 
 Author: Yaroslav Mykolaienko. Built with AI coding agents.
+
+## SQL version of the invoice matching
+
+The [`sql/`](sql/README.md) folder replays the three-way invoice match (order, goods receipt, contract) in SQLite on invented test invoices.
+It is a separate local version, not the Power Automate flows. Run: `cd sql && python3 run.py`; tests: `python3 -m unittest -v test_match`.
